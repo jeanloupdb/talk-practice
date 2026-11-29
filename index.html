@@ -1041,7 +1041,17 @@ function reprise(e){ return e?.pos > 8 && !(e.duree && e.pos > e.duree - 15) ? e
 const ICO_LISTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>';
 const VRETOUR = '<button class="vretour" aria-label="Retour à l’accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>'
   + '<button class="vretour vvocbtn" aria-label="Vocabulaire de la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>';
-$("lecteur").onclick = e => { const vb = e.target.closest(".vvocbtn"); if (vb) { if (!vb.classList.contains("vprep")) afficherVocVideo(); else { const pr = video?.vocProg; setStatus("Vocabulaire en préparation" + (pr && pr[1] > 1 ? " " + pr[0] + "/" + pr[1] : "") + "…"); clearTimeout(vb._st); vb._st = setTimeout(() => setStatus(""), 2500); } return; } if (e.target.closest(".vretour")) allerAccueil(); };
+$("lecteur").onclick = e => { const vb = e.target.closest(".vvocbtn"); if (vb) { if (!vb.classList.contains("vprep")) afficherVocVideo(); else { const pr = video?.vocProg; setStatus("Vocabulaire en préparation" + (pr && pr[1] > 1 ? " " + pr[0] + "/" + pr[1] : "") + "…"); clearTimeout(vb._st); vb._st = setTimeout(() => setStatus(""), 2500); } return; } if (e.target.closest(".vretour")) { if (!revenirVideo(video)) allerAccueil(); } };
+// la fleche en haut a gauche : depuis un etat secondaire (discussion, details d'une phrase, micro, plein ecran),
+// elle ramene a la video ; depuis la video elle-meme, elle revient a l'accueil
+function revenirVideo(v){
+  if (!v) return false;
+  if ($("lecteur").classList.contains("plein")) { basculerPlein(v, false); return true; }
+  if (enreg && enreg.state === "recording") { jeterEnreg = "quitte"; enreg.stop(); }
+  if (v.disc) { fermerDiscussion(v); return true; }
+  if (v.ouverte != null) { fermerLigne(v); return true; }
+  return false;
+}
 function quitterVideo(){
   $("gardeBtn").hidden = true; $("playBtn").hidden = true; $("discBtn").hidden = true;
   document.body.classList.remove("vdisc", "vdet", "enplein"); $("lecteur").classList.remove("plein"); barreNoire(false);

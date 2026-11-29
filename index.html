@@ -73,6 +73,7 @@ svg{width:24px;height:24px;flex:none}
 .carte.attendu{display:flex;align-items:center;gap:14px}
 .cplay{flex:none;width:44px;height:44px;border-radius:50%;border:none;background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good);display:flex;align-items:center;justify-content:center}
 .cplay svg{width:20px;height:20px}
+.crev{margin:2px 0 6px;font-size:.74rem;font-weight:700;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
 .ctexte{margin:0;font-size:clamp(1.3rem,5.6vw,1.6rem);font-weight:600;line-height:1.3}
 .carte.attendu .ctexte{color:var(--good)}
 .cmot{margin:0 0 10px;font-size:clamp(1.9rem,9vw,2.4rem);font-weight:800;letter-spacing:-.01em}
@@ -3379,8 +3380,8 @@ async function preparerSeance(){
 TODAY'S TARGET: ${l.cible.en} (French title: "${l.cible.fr}").
 1) "modele": "mot" = the English target itself as a 1-3 word title, in English only (e.g. "get", "used to", "make / do"), never the French title; "exemples" = 2 short everyday sentences using it (8 words max each), with French translations.
 2) "guide": 4 French instructions (the 4th is a spare, used only if he struggles), each asking him to say ONE sentence in English that needs the target, about his REAL life (studies, daily routine, a trip, friends), never fiction, never a role. Form: "Dis que tu te lèves à 7 h." / "Demande-moi si je bois du café le matin." Progressive, and each one must call for a sentence DIFFERENT from the two examples of "modele". "en" = the expected English sentence (short, natural).
-3) "rappels": for each review item below, "fr" = a French instruction that makes him produce that English again (do not show the English), "en" = the expected English, close to the item. Items: ${JSON.stringify(dus.map((x, i) => ({i, en:x.en})))}
-Keep every French instruction under 14 words.`, SCHEMA_SEANCE);
+3) "rappels": REVIEW of sentences seen before, NOT about today's target. For each item below, "en" = the English he must produce again, "fr" = a French instruction precise enough that this English is the natural answer (do not show the English). Items of source "faute" are his own corrected sentences: keep "en" equal to the item. Items of source "video" come from spoken videos (informal, maybe fragments or slang): make "en" a short, clean, natural sentence that keeps the item's useful expression, and make the instruction point clearly at that expression. Items of source "defi" are exercise sentences: keep "en" close to the item. Items: ${JSON.stringify(dus.map((x, i) => ({i, en:x.en, source:x.type || "faute"})))}
+Keep every French instruction under 14 words.`, SCHEMA_SEANCE, {modele:MODELE_SOUS, vite:true});
   const rap = dus.map((item, i) => { const r = (d.rappels || []).find(x => x.i === i) || {}; return {item, fr:r.fr || "Redis : " + item.en, en:r.en || item.en}; });
   const g = (d.guide || []).filter(x => x && x.fr && x.en);
   return {modele:d.modele, guide:g.slice(0, 3), secours:g[3] || g[2] || null, rappels:rap};
@@ -3421,6 +3422,14 @@ function contexteSeance(learner){
     return {cible:"", ouverture:"", reponse:`PRACTICE ON A POINT HE ALREADY KNOWS (${cib}): react in a few words, then ask ONE short question (12 words max) about his real life whose natural answer needs the target.`};
   }
   if (!seance) return null;
+  if (seance.phase === "rappel") {   // un rappel n'est pas une etape de la lecon : pas de cible a utiliser, pas de correction vers les mots attendus
+    const e = etapeCourante(); if (!e) return null;
+    return {
+      cible: `REVIEW STEP (not about today's lesson target): the learner was asked in French: "${e.fr}". The sentence to recall: "${e.en}". "ok" if his sentence is correct English and says what the instruction asks: other correct words are fine, the review is about the meaning. Correct ONLY real English mistakes in his own sentence; NEVER mark a correct word as a mistake because it differs from the sentence to recall, and NEVER correct towards it. "fixed_en" = HIS sentence with only its mistakes fixed. "ko" if he tried but his English is wrong, "non" if he said something unrelated.`,
+      reponse: `REVIEW STEP: reply with ONLY a 2-5 word feedback ("Perfect.", "Yes, that's it.", "Nice one."), no question, nothing else.`,
+      ouverture: "", revue: true
+    };
+  }
   if (seance.phase === "rappel" || seance.phase === "guide") {
     const e = etapeCourante(); if (!e) return null;
     return {
@@ -3491,7 +3500,10 @@ function afficherEtape(){
   const e = etapeCourante(); if (!e) return;
   const total = seance.phase === "rappel" ? seance.rappels.length : seance.guide.length;
   seance.essais = 0; enTransition = false;
-  nouvelleEtape(carte("consigne", [points(seance.etape, total, seance.phase === "rappel"), el("p", "ctexte", e.fr)]));
+  const tete = [points(seance.etape, total, seance.phase === "rappel")];
+  // une carte de rappel se presente comme telle (sinon on la prend pour une etape de la lecon du jour)
+  if (seance.phase === "rappel") { const src = {video:"une phrase de vidéo", faute:"une de tes corrections", defi:"un exercice raté"}[e.item?.type] || "à revoir"; tete.push(el("p", "crev", "Révision, " + src)); }
+  nouvelleEtape(carte("consigne", [...tete, el("p", "ctexte", e.fr)]));
   mic.disabled = false;
   // sans regarder l'ecran : la consigne est lue, puis l'ecoute repart
   if (mainsLibres) { speak(e.fr, null, null, "fr").then(() => mlApres()); } else mlApres();
@@ -3699,7 +3711,7 @@ The learner chose to move on: set ok to true, corrections to [], and reply norma
 NEVER invent facts about the learner and NEVER put him in a fictional situation or give him a role: talk about his REAL life, and when you do not know something, ASK.
 ${theme.libre ? "Today's topic: whatever he wants. Follow his topic, react to it and ask good follow-up questions." : `Today's topic: ${theme.en}. ${theme.role} Follow him if he goes elsewhere.`}
 
-STEP 1, CHECK the learner's message. ${seanceCtx?.cible ? "GUIDED EXERCISE: " + seanceCtx.cible + " Here, a word that does not say what the French instruction asks IS a mistake (example: the instruction says « le soir » and he says \"afternoon\": correction \"afternoon\" -> \"evening\", type \"vocabulaire\", vocab fr « le soir », en \"evening\", ok false).\n" : ""}${audio ? `His message is the attached AUDIO recording. It is a BRAND-NEW recording: it is never one of the lines written above. Transcribe only the sounds in it; if what you think you hear is identical to an earlier line, you are guessing: write "".
+STEP 1, CHECK the learner's message. ${seanceCtx?.cible ? "GUIDED EXERCISE: " + seanceCtx.cible + (seanceCtx.revue ? "\n" : " Here, a word that does not say what the French instruction asks IS a mistake (example: the instruction says « le soir » and he says \"afternoon\": correction \"afternoon\" -> \"evening\", type \"vocabulaire\", vocab fr « le soir », en \"evening\", ok false).\n") : ""}${audio ? `His message is the attached AUDIO recording. It is a BRAND-NEW recording: it is never one of the lines written above. Transcribe only the sounds in it; if what you think you hear is identical to an earlier line, you are guessing: write "".
 - "heard": write exactly what he said, word for word, KEEPING his grammar mistakes (never fix them here). If the audio is silent, too quiet or not intelligible, write "" and set ok to true with empty fields: NEVER guess, and NEVER reuse a sentence from the conversation above. "clair": true only if EVERY word was clearly intelligible; if you had to guess even one word, set "clair" to false and "heard" to "" (he will simply say it again).
 - For EACH correction, "debut" and "fin" = where the corrected words are spoken in the audio, in seconds from the start of the recording (decimals allowed, e.g. 1.4 and 2.1). Be as precise as you can.
 - You can HEAR his pronunciation: if a word is clearly mispronounced, so that a native speaker could misunderstand it, add a correction: "original" = the word, "corrected" = the same word, explanation in French starting with "Prononciation :" saying how to say it (e.g. "Prononciation : le « th » se fait langue entre les dents"). Never correct the French accent itself, only real mispronunciations. At most one pronunciation correction.` : `It is transcribed from SPEECH: ignore spelling, punctuation and capital letters. "heard": "".`} Look only for real mistakes a native speaker would notice: grammar, wrong word, missing word, wrong tense, word order, a French-style phrase that sounds wrong in English. If a word looks wrongly transcribed in a way that suggests a pronunciation problem, add a correction whose explanation starts with "Prononciation ?". Do not correct things that are merely less elegant.
@@ -3958,7 +3970,8 @@ async function ask(learner, youEl, opts = {}){
     let d, chunks;
     for (let n = 0; n < 2; n++) {
       try {
-        d = await llm(buildPrompt(learner, ctx, !!opts.audio), SCHEMA, opts.audio || null);
+        const exo = seance && (seance.phase === "rappel" || seance.phase === "guide");
+        d = await llm(buildPrompt(learner, ctx, !!opts.audio), SCHEMA, exo ? {...(opts.audio || {}), modele:MODELE_SOUS, vite:true} : opts.audio || null);   // (exercice : Flash, plus fiable sur les regles)
         if (opts.audio) {
           const h = String(d?.heard || "").trim();
           const carteEnCours = seance && (seance.phase === "rappel" || seance.phase === "guide");

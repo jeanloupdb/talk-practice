@@ -232,7 +232,11 @@ body.vdisc #feed>.sousvue{display:none}
 .sskel i:nth-child(1){width:78%}.sskel i:nth-child(2){width:92%}.sskel i:nth-child(3){width:55%}
 .sousvue.attend .sous{opacity:.12;transition:opacity .3s}
 .vskel{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%) 0 0/250% 100%,rgba(0,0,0,.35);animation:scintille 1.6s linear infinite,fondu .3s ease both;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
-.vskel span{font-size:.68rem;font-weight:600;color:rgba(255,255,255,.55);letter-spacing:.02em}
+.vskel{flex-direction:column;align-items:center;gap:8px}
+.vskel span{font-size:.68rem;font-weight:600;color:rgba(255,255,255,.6);letter-spacing:.02em}
+.vbarre{position:relative;width:120px;height:2px;border-radius:1px;background:rgba(255,255,255,.15);overflow:hidden}
+.vbarre::after{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:1px;background:rgba(255,255,255,.75);animation:vbarre 1.2s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes vbarre{from{left:-40%}to{left:100%}}
 body.vdisc #feed{padding-bottom:10px}
 .vqa.disc{position:relative;flex:1;min-height:0;margin:0;padding:0;gap:0;border:none;border-radius:0;box-shadow:none;background:none}
 .dhaut2{display:flex;align-items:center;gap:12px;padding:2px 0 10px;border-bottom:1px solid var(--line)}
@@ -389,10 +393,12 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .vseek.annule .rail i{transform:scale(.4);opacity:.5}
 /* pendant la lecture, le bouton s'efface : les yeux restent sur la video */
 body.video .mainrow #playBtn{position:relative;transition:background .35s,color .35s,transform .35s var(--ease),box-shadow .35s}
-body.video .mainrow #playBtn.charge:not(.retour) svg{opacity:0}
+body.video .mainrow #playBtn.charge:not(.retour) svg{opacity:.35;transform:scale(.9);transition:opacity .3s,transform .3s}
+@property --arc{syntax:"<angle>";inherits:false;initial-value:0deg}
 body.video .mainrow #playBtn.retour::after{display:none}
 body.video .mainrow #playBtn.retour{background:var(--soft);color:var(--ink);transform:none}
-body.video .mainrow #playBtn.charge::after{width:24px;height:24px;margin:-13px 0 0 -13px;border-width:2.5px}
+body.video .mainrow #playBtn.charge:not(.retour)::after{content:"";position:absolute;inset:-5px;margin:0;width:auto;height:auto;border:none;border-radius:50%;padding:2.5px;background:conic-gradient(from var(--arc),transparent 0deg,transparent 200deg,color-mix(in srgb,var(--accent) 70%,transparent) 300deg,var(--accent) 355deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:arc 1.1s linear infinite}
+@keyframes arc{to{--arc:360deg}}
 body.video .mainrow #playBtn.joue{background:var(--soft);color:var(--muted);transform:scale(.82)}
 .vretour{z-index:4}
 .lecteur iframe,#ytp{width:100%;height:100%;border:0;display:block}
@@ -1152,7 +1158,7 @@ function basculerPlein(v, forcer){
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("lecteur").classList.contains("plein") && video) basculerPlein(video, false); });
 function commandesVideo(v){
   const ecran = el("div", "vtouche"), seek = el("div", "vseek"), rail = el("div", "rail"), tag = el("span", "vtag");
-  v.skel = el("div", "vskel"); v.skel.append(el("span", null, "chargement de la vidéo")); v.skel.hidden = true; $("lecteur").append(v.skel);
+  v.skel = el("div", "vskel"); v.skel.append(el("span", null, "chargement de la vidéo"), el("i", "vbarre")); v.skel.hidden = true; $("lecteur").append(v.skel);
   rail.append(el("b"), el("i")); seek.append(rail, tag); $("lecteur").append(ecran, seek); v.seek = seek;
   let dernier = null, simple = 0;
   ecran.addEventListener("pointerup", e => {
@@ -1534,10 +1540,8 @@ function suivreSous(v){
   v.att.hidden = !attendSous; v.vue.classList.toggle("attend", attendSous);
   if (v.skel) {
     const voir = videoCharge && Date.now() - v.chargeDepuis > 700; v.skel.hidden = !voir;
-    if (voir) {   // la reserve devant la lecture (environ 5 s) : ce qu'il en est deja telecharge
-      let pct = 0; try { const d = v.player.getDuration() || 0, f = v.player.getVideoLoadedFraction() || 0; pct = d ? Math.max(0, Math.min(99, Math.round((f * d - t) / 5 * 100))) : 0; } catch {}
-      v.skel.firstChild.textContent = "chargement de la vidéo " + pct + " %";
-    }
+    // (pas de pourcentage : YouTube ne signale le chargement que par blocs entiers, on passerait de 0 a 100 d'un coup)
+    if (voir) { const txt = Date.now() - v.chargeDepuis > 6000 ? "réseau lent…" : "chargement de la vidéo"; if (v.skel.firstChild.textContent !== txt) v.skel.firstChild.textContent = txt; }
   }
   majBoutonCentre(v, joue);
   if (v.seek && v.seekP == null) { let d = 0; try { d = v.player.getDuration() || 0; } catch {} if (d) v.seek.style.setProperty("--p", Math.min(1, t / d)); }

@@ -274,6 +274,19 @@ body.vdet .micreg{position:static;grid-column:1;justify-self:start;width:52px;he
 body.vdet .micreg svg{width:22px;height:22px}
 /* nos commandes : l'image ne reagit qu'a nous, le curseur se fait oublier tant qu'on ne le touche pas */
 .lecteur iframe{pointer-events:none}
+.vplein{top:auto;left:auto;right:8px;bottom:14px}
+.vplein svg{width:17px;height:17px}
+.lecteur.plein{position:fixed;inset:0;z-index:60;flex:none;height:100%;width:100%;animation:none}
+body.enplein footer,body.enplein #feed{visibility:hidden}
+.lecteur.plein .vvocbtn,.lecteur.plein>.vretour:not(.vplein),.lecteur:not(.plein) .vsousplein{display:none}
+/* en plein ecran, l'image tient en hauteur (le lecteur garde ses bords rognes pour cacher les menus de YouTube) */
+.lecteur.plein iframe{width:min(100%, calc(100vh * 16 / 9));left:50%;transform:translateX(-50%)}
+.lecteur.plein .vseek{bottom:4px}
+.lecteur.plein .vplein{bottom:22px}
+.vsousplein{position:absolute;z-index:3;left:50%;bottom:34px;transform:translateX(-50%);max-width:86%;padding:6px 12px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:clamp(1rem,2.6vw,1.35rem);font-weight:600;line-height:1.35;text-align:center;pointer-events:none}
+.vsaut{position:absolute;z-index:3;top:50%;width:84px;height:84px;margin-top:-42px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1rem;pointer-events:none;animation:vsaut .65s ease forwards}
+.vsaut.droite{right:12%}.vsaut.gauche{left:12%}
+@keyframes vsaut{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
 .vvocbtn{left:auto;right:8px}
 /* vocabulaire en preparation : l'icone palit, un anneau fin se remplit a mesure que les morceaux sont lus */
 .vvocbtn.vprep svg{opacity:.45}
@@ -949,6 +962,7 @@ window.addEventListener("popstate", () => {
     if (started) navDedans();          // on reste dans la conversation : on remet l'entree
     return;
   }
+  if (video && $("lecteur").classList.contains("plein")) { basculerPlein(video, false); navDedans(); return; }
   if (video?.disc) { fermerDiscussion(video); navDedans(); return; }
   if (started && !busy) allerAccueil();
   else if (started) navDedans();       // reponse en cours : on ne quitte pas, on remet l'entree
@@ -1025,7 +1039,8 @@ const VRETOUR = '<button class="vretour" aria-label="Retour à l’accueil"><svg
 $("lecteur").onclick = e => { const vb = e.target.closest(".vvocbtn"); if (vb) { if (!vb.classList.contains("vprep")) afficherVocVideo(); else { const pr = video?.vocProg; setStatus("Vocabulaire en préparation" + (pr && pr[1] > 1 ? " " + pr[0] + "/" + pr[1] : "") + "…"); clearTimeout(vb._st); vb._st = setTimeout(() => setStatus(""), 2500); } return; } if (e.target.closest(".vretour")) allerAccueil(); };
 function quitterVideo(){
   $("gardeBtn").hidden = true; $("playBtn").hidden = true; $("discBtn").hidden = true;
-  document.body.classList.remove("vdisc", "vdet"); barreNoire(false);
+  document.body.classList.remove("vdisc", "vdet", "enplein"); $("lecteur").classList.remove("plein"); barreNoire(false);
+  try { if (document.fullscreenElement) { screen.orientation?.unlock?.(); document.exitFullscreen(); } } catch {}
   if (!video) { $("lecteur").hidden = true; return; }
   try { if (video.player?.getCurrentTime && video.player.getDuration?.()) memoVideo(video, video.player.getCurrentTime()); } catch {}
   try { video.player?.destroy?.(); } catch {}
@@ -1061,11 +1076,47 @@ async function ouvrirVideo(id){
 }
 // nos commandes sur la video : un toucher sur l'image = lecture/pause ; en bas, un curseur a peine visible
 // qui s'epaissit sous le doigt, et qu'on fait glisser pour aller ailleurs dans la video (seul un petit temps s'affiche)
+const ICO_PLEIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const ICO_SORTIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+// avancer ou reculer (double tap) : un signe s'affiche du cote touche
+function sauter(v, ds, cote){
+  let t = 0, d = 0; try { t = v.player.getCurrentTime() || 0; d = v.player.getDuration() || 0; } catch {}
+  const n = Math.max(0, d ? Math.min(d - 1, t + ds) : t + ds);
+  v.fige = null; v.cible = null; finParcours(v); v.ouverte = null;
+  try { v.player.seekTo(n, true); } catch {}
+  v.cur = -2; vibre(6);
+  const b = el("div", "vsaut " + (cote > 0 ? "droite" : "gauche"), (ds > 0 ? "+" : "−") + Math.abs(ds) + " s");
+  $("lecteur").append(b); setTimeout(() => b.remove(), 650);
+}
+function basculerPlein(v, forcer){
+  const l = $("lecteur"), on = forcer ?? !l.classList.contains("plein");
+  l.classList.toggle("plein", on); document.body.classList.toggle("enplein", on);
+  const b = l.querySelector(".vplein"); if (b) { b.innerHTML = on ? ICO_SORTIR : ICO_PLEIN; b.setAttribute("aria-label", on ? "Quitter le plein écran" : "Plein écran"); }
+  try {
+    if (on && !document.fullscreenElement) l.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch(() => {});
+    if (!on && document.fullscreenElement) { screen.orientation?.unlock?.(); document.exitFullscreen?.().catch(() => {}); }
+  } catch {}
+  if (on) navDedans();
+  v.cur = -2;
+}
+// sortie du plein ecran par le systeme (geste, touche retour) : on suit
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("lecteur").classList.contains("plein") && video) basculerPlein(video, false); });
 function commandesVideo(v){
   const ecran = el("div", "vtouche"), seek = el("div", "vseek"), rail = el("div", "rail"), tag = el("span", "vtag");
   v.skel = el("div", "vskel"); v.skel.append(el("span", null, "chargement de la vidéo")); v.skel.hidden = true; $("lecteur").append(v.skel);
   rail.append(el("b"), el("i")); seek.append(rail, tag); $("lecteur").append(ecran, seek); v.seek = seek;
-  ecran.onclick = () => $("playBtn").click();
+  let dernier = null, simple = 0;
+  ecran.addEventListener("pointerup", e => {
+    const r = ecran.getBoundingClientRect(), cote = e.clientX - r.left > r.width / 2 ? 1 : -1, now = Date.now();
+    if (dernier && now - dernier.t < 300 && dernier.cote === cote) {   // double tap : on avance ou on recule de 10 s
+      clearTimeout(simple); dernier = {t:now, cote}; sauter(v, cote * 10, cote); return;
+    }
+    dernier = {t:now, cote}; clearTimeout(simple); simple = setTimeout(() => { dernier = null; $("playBtn").click(); }, 280);
+  });
+  // le plein ecran : la video seule, la phrase en cours en bas, doubles taps pour avancer ou reculer
+  const plein = el("button", "vretour vplein"); plein.setAttribute("aria-label", "Plein écran"); plein.innerHTML = ICO_PLEIN;
+  plein.onclick = e => { e.stopPropagation(); basculerPlein(v); };
+  v.sousPlein = el("div", "vsousplein"); $("lecteur").append(plein, v.sousPlein);
   let x0 = null, cache = 0;
   const duree = () => { try { return v.player.getDuration() || 0; } catch { return 0; } };
   const ratio = e => { const r = rail.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
@@ -1109,7 +1160,7 @@ async function chargerSous(v, k){
   try {
     const d = await llm(`Transcribe exactly what is SPOKEN in this video clip, which goes from ${a}s to ${Math.round(b)}s of the full video.
 - "lignes": short subtitle lines in order (12 words at most each, cut at natural pauses). For each: "t" = when the line starts, in seconds counted from the START OF THIS CLIP (the clip lasts ${Math.round(b - a)} s, so between 0 and ${Math.round(b - a)}), with tenths of a second, as precise as you can; "en" = the exact words spoken (keep them in their original language); "fr" = a natural French translation; "g" = the line cut into consecutive groups of 1 to 4 words that belong together (joined with spaces they give "en" exactly; keep phrasal verbs and set expressions in one group), each with "fr" = the French meaning of THAT group in this sentence.
-If nobody speaks in the clip (music, silence), return an empty list. Never invent words.`, SCHEMA_SOUS, {video:{uri:"https://www.youtube.com/watch?v=" + v.id, debut:a, fin:Math.round(b), basse:true}, modele:MODELE_SOUS});
+If nobody speaks in the clip (music, silence), return an empty list. Never invent words.`, SCHEMA_SOUS, {video:{uri:"https://www.youtube.com/watch?v=" + v.id, debut:a, fin:Math.round(b), basse:true}, modele:MODELE_SOUS, vite:true});   // (reflexion basse : meme precision mesuree, ~1/3 de cout en moins)
     if (video !== v) return;
     let l = (d.lignes || []).filter(x => x && x.en && isFinite(x.t));
     // Gemini compte en principe depuis le debut de l'extrait, mais renvoie parfois des temps absolus, voire un melange :
@@ -1422,6 +1473,7 @@ function suivreSous(v){
     const ci = v.subs.findIndex(x => x.t === v.cible.t);
     if (ci < 0 || i === ci || Date.now() > v.cible.jusqu) v.cible = null; else i = ci;
   }
+  if (v.sousPlein && document.body.classList.contains("enplein")) { const ph = v.subs[i]?.en || ""; if (v.sousPlein.textContent !== ph) v.sousPlein.textContent = ph; v.sousPlein.hidden = !ph; }
   if (v.libre && joue && Date.now() - (v.libreT || 0) > 5000 && !v.vue.classList.contains("glisse")) { finParcours(v); }
   if (i === v.cur) { if (v.libre) majRail(v); return; }
   if (v.lent && v.cur >= 0 && i > v.cur) { v.lent = false; try { v.player.setPlaybackRate(1); } catch {} }   // la phrase lente est finie

@@ -2919,10 +2919,10 @@ ${avant}
 His question: """${q}"""
 
 Answer IN FRENCH, addressing him with « tu » (never « vous »), simply and concretely, like a good teacher talking: 2 to 5 short sentences, no jargon, no lists, no markdown. If he asks how to say something, give the natural English wording. Quote English words inside « ».
-"exemples": 0 to 3 short natural English sentences that illustrate the answer, each with its French translation. Empty if not useful.
+"exemples": short natural English sentences that illustrate the answer, each with its French translation: as many as are really useful, up to 8. When the answer covers several cases, meanings or uses, give at least one example for EACH of them. Empty if not useful.
 "notion": ONLY if his question is about a grammar or usage point that deserves a full lesson with practice (a tense or tenses, question forms, conditionals, modals, prepositions of time or place, articles, comparatives, reported speech, phrasal verbs...): "fr" = its short French name, 2 to 6 words, starting with an article (e.g. "les temps du passé", "les questions avec do"), "en" = what the lesson must teach, in English, 4 to 15 words (e.g. "past simple vs present perfect: when to use each"). Otherwise (one word, a translation, a pronunciation, an expression) both "".`, SCHEMA_QA);
     dots.remove();
-    const item = {q, r:d.reponse_fr, exemples:(d.exemples || []).slice(0, 3), t:Date.now()};
+    const item = {q, r:d.reponse_fr, exemples:(d.exemples || []).slice(0, 8), t:Date.now()};
     qaListe().push(item); qaVisite.push(item); saveS();
     const [, box] = rendreQa(item);
     const bn = boutonNotion(d.notion);

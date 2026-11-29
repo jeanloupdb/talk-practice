@@ -298,6 +298,7 @@ body.vdet .micreg svg{width:22px;height:22px}
 .sl.ouverte .txv{display:none}
 .vmot{text-decoration:underline dotted;text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,currentColor 75%,transparent)}
 .vmot.vfr{color:var(--accent);text-decoration-color:transparent}
+.vmot.vtrad{text-decoration-color:transparent;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--accent) 35%,transparent) 50%,transparent 80%) 0 0/250% 100%;animation:scintille 1.2s linear infinite;border-radius:5px}
 /* les mots du fil : on ne selectionne pas le texte du telephone, on choisit des mots */
 .sl .txv{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .w,.vmot{border-radius:5px;transition:background .15s,color .15s}
@@ -346,7 +347,9 @@ body.vdet .micreg svg{width:22px;height:22px}
 .vseek.annule .rail i{transform:scale(.4);opacity:.5}
 /* pendant la lecture, le bouton s'efface : les yeux restent sur la video */
 body.video .mainrow #playBtn{position:relative;transition:background .35s,color .35s,transform .35s var(--ease),box-shadow .35s}
-body.video .mainrow #playBtn.charge svg{opacity:0}
+body.video .mainrow #playBtn.charge:not(.retour) svg{opacity:0}
+body.video .mainrow #playBtn.retour::after{display:none}
+body.video .mainrow #playBtn.retour{background:var(--soft);color:var(--ink);transform:none}
 body.video .mainrow #playBtn.charge::after{width:24px;height:24px;margin:-13px 0 0 -13px;border-width:2.5px}
 body.video .mainrow #playBtn.joue{background:var(--soft);color:var(--muted);transform:scale(.82)}
 .vretour{z-index:4}
@@ -1059,7 +1062,7 @@ async function ouvrirVideo(id){
 // qui s'epaissit sous le doigt, et qu'on fait glisser pour aller ailleurs dans la video (seul un petit temps s'affiche)
 function commandesVideo(v){
   const ecran = el("div", "vtouche"), seek = el("div", "vseek"), rail = el("div", "rail"), tag = el("span", "vtag");
-  v.skel = el("div", "vskel"); v.skel.append(el("span", null, "mise en mémoire")); v.skel.hidden = true; $("lecteur").append(v.skel);
+  v.skel = el("div", "vskel"); v.skel.append(el("span", null, "chargement de la vidéo")); v.skel.hidden = true; $("lecteur").append(v.skel);
   rail.append(el("b"), el("i")); seek.append(rail, tag); $("lecteur").append(ecran, seek); v.seek = seek;
   ecran.onclick = () => $("playBtn").click();
   let x0 = null, cache = 0;
@@ -1198,8 +1201,9 @@ function texteVoc(v, x, l, i){
   const morceaux = txt => { for (const part of txt.split(/(\s+)/)) { if (!part) continue; box.append(/^\s+$/.test(part) ? part : el("span", "w", part)); } };
   for (const m of mots) {
     morceaux(x.en.slice(pos, m.d));
-    const sp = el("span", "vmot", x.en.slice(m.d, m.fin)); sp.dataset.en = x.en.slice(m.d, m.fin);
+    const sp = el("span", "vmot" + (m.x.fr === "…" ? " vtrad" : ""), x.en.slice(m.d, m.fin)); sp.dataset.en = x.en.slice(m.d, m.fin);
     sp.onclick = e => {
+      if (sp.classList.contains("vtrad")) { e.stopPropagation(); return; }   // traduction en cours
       let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
       if (joue || v.ouverte != null || Date.now() - (v.glisseT || 0) < 350) return;   // en lecture : le toucher reste celui de la ligne (pause)
       e.stopPropagation(); hidePop();
@@ -1255,7 +1259,7 @@ async function ajouterSelection(v, x, texte){
   try {
     const d = await llm(`A French-speaking learner of English is watching a video. In this sentence: "${x.en}" (French: "${x.fr || ""}"), he selected: "${texte}".
 - "en": the selected word or expression in its dictionary form, as short as possible (e.g. "figure out" for "figured it out", "milestone" for "milestones", "be amazed by" for "was amazed by"). Keep it as selected if it is already its base form.
-- "fr": its French meaning in THIS sentence, short and natural, with correct accents.`, SCHEMA_CHOIX, {modele:MODELE_SOUS});
+- "fr": its French meaning in THIS sentence, short and natural, with correct accents.`, SCHEMA_CHOIX, {modele:MODELE_SOUS, vite:true});
     const g = vocsVideos()[v.id], e = g?.perso?.find(y => y.dit === texte); if (!e) return;
     if (d.en && d.en.trim().toLowerCase() !== e.en.toLowerCase() && !g.perso.some(y => y !== e && y.en.toLowerCase() === d.en.trim().toLowerCase())) e.en = d.en.trim();
     e.fr = String(d.fr || "").trim() || e.fr; saveS();
@@ -1314,9 +1318,7 @@ function finParcours(v, sansPlacer){ if (!v.libre) return; v.libre = false; v.vu
 function parcourirSous(v){
   // le repere dans la marge gauche : le point principal (la phrase en cours) au milieu, qu'on touche pour y revenir,
   // et un second point la ou on regarde ; l'ecart suit une courbe qui sature (vite au debut, puis de moins en moins)
-  const rail = el("div", "vrail"), pt = el("button", "vpt"), bande = el("i", "vband"), loin = el("i", "vpt2");
-  pt.setAttribute("aria-label", "Revenir à la phrase en cours"); rail.append(bande, loin, pt); v.vue.append(rail); v.rail = rail;
-  pt.onclick = e => { e.stopPropagation(); arreterElan(); finParcours(v); placerSous(v); };
+
   let y0 = null, base = 0, bouge = false, pts = [], raf = 0, ici = -1;   // (ici : la phrase sous le point de lecture)
   const borne = y => { const dernier = v.sous.lastElementChild, haut = v.vue.clientHeight * .2, bas = dernier ? haut - dernier.offsetTop : haut; return Math.max(bas, Math.min(haut, y)); };
   // la phrase qui passe au point de lecture : une vibration tres legere quand elle change
@@ -1324,7 +1326,7 @@ function parcourirSous(v){
   const poser = y => { v.y = Math.round(borne(y)); v.sous.style.transform = "translateY(" + v.y + "px)"; const i = quelle(); if (i !== ici) { if (ici !== -1) vibre(4); ici = i; } v.regard = i - 1; majRail(v); return v.y; };
   function arreterElan(){ if (!raf) return; cancelAnimationFrame(raf); raf = 0; v.vue.classList.remove("glisse"); v.glisseT = v.libreT = Date.now(); }
   v.vue.addEventListener("pointerdown", e => {
-    if (v.ouverte != null || e.target.closest(".vpt")) return;
+    if (v.ouverte != null) return;
     if (raf) { arreterElan(); v.glisseT = Date.now(); }   // le doigt rattrape la liste : elle s'arrete, sans ouvrir de phrase
     y0 = e.clientY; base = v.y || 0; bouge = false; pts = [{y:e.clientY, t:e.timeStamp}]; ici = quelle();
   });
@@ -1355,19 +1357,20 @@ function parcourirSous(v){
   };
   v.vue.addEventListener("pointerup", fin); v.vue.addEventListener("pointercancel", fin);
 }
-// Le repere, une seule regle : le point fixe au milieu = maintenant ; le second point suit le doigt comme au bout
-// d'un elastique (il s'ecarte vite au debut, puis resiste de plus en plus, sans jamais sortir de la zone).
-// Il suit les pixels defiles, pas les phrases : aucun a-coup. En revenant, il se recolle avec un petit rebond.
-function majRail(v){
-  if (!v.rail) return;
-  const cur = v.sous.children[Math.max(0, v.cur)], h = v.rail.clientHeight;
-  const ici = cur ? v.vue.clientHeight * .2 - cur.offsetTop : 0;   // position de la liste quand la phrase en cours est en place
-  const ecart = v.libre && v.cur >= 0 ? (v.y || 0) - ici : 0;      // > 0 : on regarde plus haut (avant)
-  const o = -h * .46 * Math.tanh(ecart / 520);
-  v.rail.style.setProperty("--o", o.toFixed(1) + "px");
-  v.rail.style.setProperty("--e", Math.min(1, Math.abs(o) / (h * .46)).toFixed(3));
-  v.rail.classList.toggle("on", !!v.libre);
+// Pendant qu'on parcourt les sous-titres, le bouton du centre devient une fleche qui ramene a la phrase en cours :
+// vers le bas si on regarde plus haut (avant), vers le haut si on regarde plus bas (apres).
+const FL_BAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+const FL_HAUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+function majBoutonCentre(v, joue){
+  const pb = $("playBtn"), cur = v.sous.children[Math.max(0, v.cur)];
+  const ecart = v.libre && v.cur >= 0 && cur ? (v.y || 0) - (v.vue.clientHeight * .2 - cur.offsetTop) : 0;
+  const etat = Math.abs(ecart) > 30 ? (ecart > 0 ? "bas" : "haut") : joue ? "pause" : "lecture";
+  if (pb._etat === etat) return; pb._etat = etat;
+  pb.innerHTML = etat === "bas" ? FL_BAS : etat === "haut" ? FL_HAUT : joue ? PAUSE : PLAY;
+  pb.setAttribute("aria-label", etat === "bas" || etat === "haut" ? "Revenir à la phrase en cours" : joue ? "Pause" : "Lecture");
+  pb.classList.toggle("joue", joue && etat === "pause"); pb.classList.toggle("retour", etat === "bas" || etat === "haut");
 }
+function majRail(v){ let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {} majBoutonCentre(v, joue); }
 // suit la lecture : charge la tranche en cours (et la suivante un peu avant), amene la phrase dite au point fixe
 function suivreSous(v){
   if (video !== v || v.fini) return;
@@ -1393,8 +1396,14 @@ function suivreSous(v){
   v.chargeDepuis = videoCharge ? (v.chargeDepuis || Date.now()) : 0;
   // ce qui attend se voit sur lui-meme : un squelette sur les sous-titres, un voile sur la video
   v.att.hidden = !attendSous; v.vue.classList.toggle("attend", attendSous);
-  if (v.skel) v.skel.hidden = !(videoCharge && Date.now() - v.chargeDepuis > 700);
-  const pb = $("playBtn"); if (pb._joue !== joue) { pb._joue = joue; pb.innerHTML = joue ? PAUSE : PLAY; pb.setAttribute("aria-label", joue ? "Pause" : "Lecture"); pb.classList.toggle("joue", joue); }
+  if (v.skel) {
+    const voir = videoCharge && Date.now() - v.chargeDepuis > 700; v.skel.hidden = !voir;
+    if (voir) {   // la reserve devant la lecture (environ 5 s) : ce qu'il en est deja telecharge
+      let pct = 0; try { const d = v.player.getDuration() || 0, f = v.player.getVideoLoadedFraction() || 0; pct = d ? Math.max(0, Math.min(99, Math.round((f * d - t) / 5 * 100))) : 0; } catch {}
+      v.skel.firstChild.textContent = "chargement de la vidéo " + pct + " %";
+    }
+  }
+  majBoutonCentre(v, joue);
   if (v.seek && v.seekP == null) { let d = 0; try { d = v.player.getDuration() || 0; } catch {} if (d) v.seek.style.setProperty("--p", Math.min(1, t / d)); }
   if (joue && v.ouverte != null) { v.ouverte = null; v.cur = -2; hidePop(); }
   document.body.classList.toggle("vdet", v.ouverte != null && !v.disc);
@@ -1716,7 +1725,9 @@ function afficherPassages(){
 }
 // Lecture / pause. En sortant d'une phrase etudiee, la lecture reprend a cette phrase.
 $("playBtn").onclick = () => {
-  const v = video; if (!v?.player?.playVideo || $("playBtn").classList.contains("charge")) return; hidePop(); stopSpeak();
+  const v = video; if (!v?.player?.playVideo) return;
+  if ($("playBtn").classList.contains("retour")) { finParcours(v); placerSous(v); majRail(v); return; }   // fleche : retour a la phrase en cours
+  if ($("playBtn").classList.contains("charge")) return; hidePop(); stopSpeak();
   let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
   if (joue) { v.attSous = false; v.player.pauseVideo(); return; }
   if (v.disc) fermerDiscussion(v);
@@ -2811,7 +2822,7 @@ async function appelGemini(model, prompt, schema, audio){
       signal:ctrl.signal,
       method:"POST",
       headers:{"Content-Type":"application/json","x-goog-api-key":S.key},
-      body: JSON.stringify({contents:[{role:"user", parts:[...(audio?.video ? [{fileData:{fileUri:audio.video.uri}, ...(audio.video.fin != null ? {videoMetadata:{startOffset:(audio.video.debut || 0) + "s", endOffset:audio.video.fin + "s"}} : {})}] : []), ...(audio?.data ? [{inlineData:{mimeType:audio.mime, data:audio.data}}] : []), {text:prompt}]}], generationConfig:{responseMimeType:"application/json", responseSchema:schema, temperature:0.6, ...(audio?.video?.basse ? {mediaResolution:"MEDIA_RESOLUTION_LOW"} : {})}})
+      body: JSON.stringify({contents:[{role:"user", parts:[...(audio?.video ? [{fileData:{fileUri:audio.video.uri}, ...(audio.video.fin != null ? {videoMetadata:{startOffset:(audio.video.debut || 0) + "s", endOffset:audio.video.fin + "s"}} : {})}] : []), ...(audio?.data ? [{inlineData:{mimeType:audio.mime, data:audio.data}}] : []), {text:prompt}]}], generationConfig:{responseMimeType:"application/json", responseSchema:schema, temperature:0.6, ...(audio?.video?.basse ? {mediaResolution:"MEDIA_RESOLUTION_LOW"} : {}), ...(audio?.vite && model === "gemini-flash-latest" ? {thinkingConfig:{thinkingLevel:"low"}} : {})}})
     });
   } catch (e) { throw {code:"net", detail:String(e)}; }
   finally { clearTimeout(minuteur); }

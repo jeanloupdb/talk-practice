@@ -223,10 +223,15 @@ body.video .sousvue{margin:0 -20px;padding:0 20px}
 .vqa .you{align-self:flex-end;font-size:1.05rem}
 .vqa .vfermer{position:absolute;right:6px;top:4px;width:32px;height:32px;border:none;background:none;color:var(--muted);font-size:1.3rem;line-height:1}
 /* discuter de la video : l'IA pose des questions sur la partie vue, montree par une barre */
-body.vdisc #feed>.sousvue,body.vdisc #feed>.vatt{display:none}
-/* une seule facon de dire « ca prepare » : une pastille discrete avec un petit anneau qui tourne */
-.vatt{align-self:center;display:inline-flex;align-items:center;gap:8px;margin:2px 0 6px;padding:6px 12px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:.82rem;font-weight:600;animation:fondu .3s ease both}
-.vatt i{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:tourne .8s linear infinite}
+body.vdisc #feed>.sousvue{display:none}
+/* ce qui attend se montre sur lui-meme : un squelette qui scintille, avec un tout petit mot de suivi */
+@keyframes scintille{from{background-position:120% 0}to{background-position:-20% 0}}
+.sskel{position:absolute;z-index:1;left:20px;right:20px;top:20%;display:flex;flex-direction:column;gap:12px;pointer-events:none;animation:fondu .3s ease both}
+.sskel i{display:block;height:22px;border-radius:8px;background:linear-gradient(100deg,var(--soft) 30%,color-mix(in srgb,var(--ink) 10%,var(--soft)) 50%,var(--soft) 70%);background-size:250% 100%;animation:scintille 1.4s linear infinite;font-style:normal;font-size:.68rem;font-weight:600;line-height:22px;padding-left:10px;color:var(--muted);letter-spacing:.02em}
+.sskel i:nth-child(1){width:78%}.sskel i:nth-child(2){width:92%}.sskel i:nth-child(3){width:55%}
+.sousvue.attend .sous{opacity:.12;transition:opacity .3s}
+.vskel{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%) 0 0/250% 100%,rgba(0,0,0,.35);animation:scintille 1.6s linear infinite,fondu .3s ease both;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.vskel span{font-size:.68rem;font-weight:600;color:rgba(255,255,255,.55);letter-spacing:.02em}
 body.vdisc #feed{padding-bottom:10px}
 .vqa.disc{position:relative;flex:1;min-height:0;margin:0;padding:0;gap:0;border:none;border-radius:0;box-shadow:none;background:none}
 .dhaut2{display:flex;align-items:center;gap:12px;padding:2px 0 10px;border-bottom:1px solid var(--line)}
@@ -1029,8 +1034,8 @@ async function ouvrirVideo(id){
   setTheme(LIBRE); ouvrirFil(true); history = [];
   const v = video = {id, titre:"", player:null, questions:0, subs:[], blocs:new Map(), cur:-1, tick:0, vus:new Set(), disc:null};
   document.body.classList.add("video"); document.body.classList.remove("vdisc"); barreNoire(true);
-  v.qa = el("div", "vqa"); v.sous = el("div", "sous"); v.vue = el("div", "sousvue"); v.vue.append(v.sous); v.att = el("div", "vatt"); v.att.append(el("i"), "Sous-titres en préparation"); v.att.hidden = true;
-  feed.classList.remove("defile"); feed.replaceChildren(v.qa, v.att, v.vue);
+  v.qa = el("div", "vqa"); v.sous = el("div", "sous"); v.vue = el("div", "sousvue"); v.vue.append(v.sous); v.att = el("div", "sskel"); v.att.append(el("i", null, "sous-titres"), el("i"), el("i")); v.att.hidden = true; v.vue.append(v.att);
+  feed.classList.remove("defile"); feed.replaceChildren(v.qa, v.vue);
   parcourirSous(v);
   const garde = lireSous(id);   // sous-titres deja transcrits pour cette video
   if (garde) { v.subs = garde.subs; v.modeles = garde.modeles || {}; for (const [k, e] of Object.entries(garde.blocs || {})) { v.blocs.set(+k, e); if (e === "ok" && !v.modeles[k]) v.modeles[k] = "?"; } dessinerSous(v); }   // (tranche d'avant cette version : modele inconnu, refaite par Flash)
@@ -1054,6 +1059,7 @@ async function ouvrirVideo(id){
 // qui s'epaissit sous le doigt, et qu'on fait glisser pour aller ailleurs dans la video (seul un petit temps s'affiche)
 function commandesVideo(v){
   const ecran = el("div", "vtouche"), seek = el("div", "vseek"), rail = el("div", "rail"), tag = el("span", "vtag");
+  v.skel = el("div", "vskel"); v.skel.append(el("span", null, "mise en mémoire")); v.skel.hidden = true; $("lecteur").append(v.skel);
   rail.append(el("b"), el("i")); seek.append(rail, tag); $("lecteur").append(ecran, seek); v.seek = seek;
   ecran.onclick = () => $("playBtn").click();
   let x0 = null, cache = 0;
@@ -1385,9 +1391,9 @@ function suivreSous(v){
   // ce qui charge, dit en clair : les sous-titres (la video les attend) ou la video elle-meme (YouTube met en memoire)
   const videoCharge = !attendSous && charge && (etat === 3 || etat === -1 || etat === 5);
   v.chargeDepuis = videoCharge ? (v.chargeDepuis || Date.now()) : 0;
-  const raison = attendSous ? "Sous-titres en préparation" : videoCharge && Date.now() - v.chargeDepuis > 700 ? "Chargement de la vidéo" : "";
-  if (v.att.lastChild.textContent !== raison && raison) v.att.lastChild.textContent = raison;
-  v.att.hidden = !raison;
+  // ce qui attend se voit sur lui-meme : un squelette sur les sous-titres, un voile sur la video
+  v.att.hidden = !attendSous; v.vue.classList.toggle("attend", attendSous);
+  if (v.skel) v.skel.hidden = !(videoCharge && Date.now() - v.chargeDepuis > 700);
   const pb = $("playBtn"); if (pb._joue !== joue) { pb._joue = joue; pb.innerHTML = joue ? PAUSE : PLAY; pb.setAttribute("aria-label", joue ? "Pause" : "Lecture"); pb.classList.toggle("joue", joue); }
   if (v.seek && v.seekP == null) { let d = 0; try { d = v.player.getDuration() || 0; } catch {} if (d) v.seek.style.setProperty("--p", Math.min(1, t / d)); }
   if (joue && v.ouverte != null) { v.ouverte = null; v.cur = -2; hidePop(); }

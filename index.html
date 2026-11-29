@@ -1370,10 +1370,11 @@ function suivreSous(v){
   const k = Math.floor(t / TRANCHE);
   chargerSous(v, k); chargerSous(v, k + 1); if (t - k * TRANCHE > TRANCHE / 2) chargerSous(v, k + 2);   // (toujours une a deux tranches d'avance)
   v.vue.classList.toggle("pause", !joue);
-  v.att.hidden = !(v.blocs.get(k) === "attente" && !v.subs.some(x => x.k === k));   // la minute en cours n'a pas encore ses sous-titres
+
   // les sous-titres de cette minute ne sont pas encore la : la video attend (pause), puis repart seule quand ils arrivent.
   // Une tranche qui a deja echoue ne bloque plus (Google sature : on regarde sans sous-titres plutot que rester bloque).
-  const attendSous = v.blocs.get(k) === "attente" && !v.koVu?.has(k);
+  let attendSous = v.blocs.get(k) === "attente" && !v.koVu?.has(k);
+  if (attendSous) { v.attDepuis ||= {}; v.attDepuis[k] ||= Date.now(); if (Date.now() - v.attDepuis[k] > 25000) { (v.koVu ||= new Set()).add(k); attendSous = false; } }   // trop long : on regarde sans attendre
   if (attendSous && joue) { try { v.player.pauseVideo(); } catch {} v.attSous = true; joue = false; }
   else if (!attendSous && v.attSous) { v.attSous = false; if (v.ouverte == null && !v.disc && !enLecture) { v.veutJouer = true; try { v.player.playVideo(); } catch {} } }
   // la video charge (pas encore prete, mise en memoire, ou lecture demandee mais pas encore partie) : le bouton le montre
@@ -1381,6 +1382,12 @@ function suivreSous(v){
   if (joue || etat === 2 || etat === 0) v.veutJouer = false;
   const charge = etat === 3 || (v.veutJouer && !joue) || attendSous;
   pb_charge(charge);
+  // ce qui charge, dit en clair : les sous-titres (la video les attend) ou la video elle-meme (YouTube met en memoire)
+  const videoCharge = !attendSous && charge && (etat === 3 || etat === -1 || etat === 5);
+  v.chargeDepuis = videoCharge ? (v.chargeDepuis || Date.now()) : 0;
+  const raison = attendSous ? "Sous-titres en préparation" : videoCharge && Date.now() - v.chargeDepuis > 700 ? "Chargement de la vidéo" : "";
+  if (v.att.lastChild.textContent !== raison && raison) v.att.lastChild.textContent = raison;
+  v.att.hidden = !raison;
   const pb = $("playBtn"); if (pb._joue !== joue) { pb._joue = joue; pb.innerHTML = joue ? PAUSE : PLAY; pb.setAttribute("aria-label", joue ? "Pause" : "Lecture"); pb.classList.toggle("joue", joue); }
   if (v.seek && v.seekP == null) { let d = 0; try { d = v.player.getDuration() || 0; } catch {} if (d) v.seek.style.setProperty("--p", Math.min(1, t / d)); }
   if (joue && v.ouverte != null) { v.ouverte = null; v.cur = -2; hidePop(); }
@@ -2792,13 +2799,16 @@ const pause = ms => new Promise(ok => setTimeout(ok, ms));
 
 async function appelGemini(model, prompt, schema, audio){
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), audio?.video ? 45000 : 25000);   // reseau mobile : une requete pendue ne bloque pas l'appli
   try {
     return await fetch(url, {
+      signal:ctrl.signal,
       method:"POST",
       headers:{"Content-Type":"application/json","x-goog-api-key":S.key},
       body: JSON.stringify({contents:[{role:"user", parts:[...(audio?.video ? [{fileData:{fileUri:audio.video.uri}, ...(audio.video.fin != null ? {videoMetadata:{startOffset:(audio.video.debut || 0) + "s", endOffset:audio.video.fin + "s"}} : {})}] : []), ...(audio?.data ? [{inlineData:{mimeType:audio.mime, data:audio.data}}] : []), {text:prompt}]}], generationConfig:{responseMimeType:"application/json", responseSchema:schema, temperature:0.6, ...(audio?.video?.basse ? {mediaResolution:"MEDIA_RESOLUTION_LOW"} : {})}})
     });
   } catch (e) { throw {code:"net", detail:String(e)}; }
+  finally { clearTimeout(minuteur); }
 }
 
 let modeleKO = {m:null, jusqu:0};   // modele impose (Flash) sature ou coupe recemment

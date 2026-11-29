@@ -384,7 +384,7 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .vmcarte{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:none;border-radius:16px;background:var(--soft);color:var(--ink);font:inherit;text-align:left}
 .vmt{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
 .vmt svg{width:11px;height:11px}
-.vmph{flex:1;min-width:0;font-size:.95rem;line-height:1.35;color:var(--muted)}
+.vmph{flex:1;min-width:0;font-size:.95rem;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}
 .vmph b{color:var(--ink);font-weight:700}
 .vmvide{display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--soft);color:var(--muted);font-size:.9rem}
 .vmvide svg{width:20px;height:20px;flex:none}
@@ -1888,21 +1888,16 @@ function menuMot(b, x, id){
   const txt = el("div", "vmtxt"); txt.append(el("div", "vmen", x.en), el("div", "vmfr", x.fr)); haut.append(txt, son);
   const corps = [haut];
   if (lieux.length) {
-    let duree = 0; try { duree = v.player.getDuration() || 0; } catch {}
-    const fin = Math.max(duree, ...v.subs.map(s => s.t), 1), frise = el("div", "vmfrise");
     const aller = o => { fermer("vmotv"); fermer("vvoc"); stopSpeak(); setTimeout(() => { if (video === v) { finParcours(v); toucherLigne(v, o.i); } }, 230); };
-    for (const o of lieux) { const p = el("button", "vmpt"); p.style.left = (o.s.t / fin * 100) + "%"; p.setAttribute("aria-label", mmss(o.s.t)); p.onclick = () => aller(o); frise.append(p); }
-    let tc = 0; try { tc = v.player.getCurrentTime() || 0; } catch {}
-    const ici = el("i", "vmici"); ici.style.left = (tc / fin * 100) + "%"; frise.append(ici);
     const cartes = el("div", "vmcartes");
     for (const o of lieux) {
-      // un extrait court : quelques mots avant et apres
-      const av = o.s.en.slice(0, o.d).split(/\s+/).filter(Boolean), ap = o.s.en.slice(o.f).split(/\s+/).filter(Boolean);
-      const ph = el("span", "vmph"); ph.append((av.length > 4 ? "… " : "") + av.slice(-4).join(" ") + " ", el("b", null, o.s.en.slice(o.d, o.f)), " " + ap.slice(0, 4).join(" ") + (ap.length > 4 ? " …" : ""));
+      // la phrase sur une ligne, a partir de 3 mots avant le mot (pour qu'il soit toujours visible), coupee a droite
+      const av = o.s.en.slice(0, o.d).split(/\s+/).filter(Boolean);
+      const ph = el("span", "vmph"); ph.append(av.slice(-3).join(" ") + (av.length ? " " : ""), el("b", null, o.s.en.slice(o.d, o.f)), o.s.en.slice(o.f));
       const c = el("button", "vmcarte"), t = el("span", "vmt"); t.innerHTML = PLAY; t.append(mmss(o.s.t));
       c.append(t, ph); c.onclick = () => aller(o); cartes.append(c);
     }
-    corps.push(frise, cartes);
+    corps.push(cartes);
   } else { const vide = el("div", "vmvide"); vide.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'; vide.append("pas encore dans la partie vue"); corps.push(vide); }
   $("vmotCorps").replaceChildren(...corps); ouvrir("vmotv");
 }

@@ -647,6 +647,14 @@ body.home #stage::after{content:"";position:absolute;left:0;right:0;bottom:0;hei
 #qaMic.on{background:var(--live)}
 .exfr{display:block;color:var(--muted);font-size:.9rem}
 footer{padding:10px 18px 16px}
+/* ecrire au lieu de parler */
+.saisie{display:flex;align-items:center;gap:8px;animation:fondu .2s ease both}
+.saisie input{flex:1;min-width:0;height:52px;border-radius:999px;border:none;padding:0 18px;background:var(--soft);color:var(--ink);font:inherit;font-size:1rem}
+.saisie input:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0}
+.saisie .round{width:52px;height:52px;flex:none}
+.saisie .svoix{background:var(--soft);color:var(--muted)}
+.saisie .senvoi{background:var(--accent);color:var(--on-accent)}
+.saisie svg{width:22px;height:22px}
 .status{font-size:.88rem;color:var(--muted);min-height:1.2em;margin:0 0 10px;text-align:center}
 .row{display:flex;gap:10px;align-items:flex-end}
 .mainrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;position:relative}
@@ -1447,6 +1455,7 @@ function ouvrirLigne(v, i){
 }
 // le retour de la phrase ouverte : on revient aux sous-titres, la video reste en pause
 function fermerLigne(v){
+  fermerSaisies();
   if (enreg && enreg.state === "recording") { jeterEnreg = "quitte"; enreg.stop(); }
   stopSpeak(); hidePop(); v.ouverte = null; v.cur = -2; document.body.classList.remove("vdet"); suivreSous(v);
 }
@@ -1665,7 +1674,7 @@ function lancerDiscussion(){
 }
 // sortir de la discussion sans la perdre (retour, ou un moment de la video touche)
 function fermerDiscussion(v){
-  if (!v?.disc) return;
+  if (!v?.disc) return; fermerSaisies();
   if (enreg && enreg.state === "recording") { jeterEnreg = "quitte"; enreg.stop(); }
   stopSpeak(); hidePop(); v.disc = null; v.qa.className = "vqa"; v.qa.replaceChildren();
   mainsLibres = false; mlMaj(); mlWake(false);
@@ -1676,7 +1685,7 @@ const SCHEMA_DISC = {type:"OBJECT", properties:{
   reply_en:{type:"STRING"}, chunks:{type:"ARRAY", items:{type:"OBJECT", properties:{en:{type:"STRING"}, fr:{type:"STRING"}}, required:["en","fr"], propertyOrdering:["en","fr"]}}, reply_fr:{type:"STRING"}
 }, required:["heard","cas","reaction","sources","question","reply_en","chunks","reply_fr"], propertyOrdering:["heard","cas","reaction","sources","question","reply_en","chunks","reply_fr"]};
 // un tour : you = null pour la premiere question de l'IA, sinon la reponse enregistree de l'apprenant
-async function tourDiscussion(you, aud){
+async function tourDiscussion(you, aud, ecrit){
   const v = video, D = v?.disc; if (!D || busy) return;
   busy = true; mic.disabled = true; setStatus("");
   const dots = el("div", "dots"); dots.append(el("i"), el("i"), el("i")); D.fil.append(dots); D.fil.scrollTop = D.fil.scrollHeight;
@@ -1689,8 +1698,8 @@ Here is the transcript of the parts of the video HE HAS WATCHED so far (each lin
 TRANSCRIPT:
 ${transcript}
 ${fil ? `CONVERSATION SO FAR:\n${fil}\n` : ""}
-${you ? `The attached AUDIO is his spoken answer to your last question, in English or in French.` : `Open the conversation with your first question.`}
-- "heard": ${you ? `his words, word for word. If the audio is silent or not intelligible, write "" and leave everything else empty: never guess.` : `""`}
+${ecrit ? `His answer to your last question, typed (in English or in French): """${ecrit}"""` : you ? `The attached AUDIO is his spoken answer to your last question, in English or in French.` : `Open the conversation with your first question.`}
+- "heard": ${ecrit ? `copy his typed answer.` : you ? `his words, word for word. If the audio is silent or not intelligible, write "" and leave everything else empty: never guess.` : `""`}
 - "cas": ${you ? `"juste" (right answer), "partiel" (partly right), "faux" (wrong), "sais_pas" (he does not know, cannot find the words, or only manages a few words in French), or "autre" (he talks about something else or asks his own question).` : `"debut"`}
 - "reaction": ${you ? `in simple spoken English, 1 to 3 short sentences. "juste"/"partiel": confirm warmly and complete what is missing. "faux"/"sais_pas": give the right answer clearly, with the key English words he was missing. "autre": answer what he said naturally (if he asks about the video, answer only from the transcript, and say so if it is not in it). No markdown, do not write any time in it.` : `""`}
 - "sources": the times (taken from the line times of the transcript) where the answer to your LAST question can be heard: 1 to 3 times for "faux", "sais_pas" and "partiel", otherwise []. ${you ? "" : "Here: []."}
@@ -1700,7 +1709,7 @@ ${you ? `The attached AUDIO is his spoken answer to your last question, in Engli
 - "reply_fr": a natural French translation of reply_en (with « tu »).`, SCHEMA_DISC, aud);
     dots.remove(); if (video !== v) return;
     if (you) {
-      const h = String(d.heard || "").trim();
+      const h = String(ecrit || d.heard || "").trim();
       if (!h) { montrerBas(you, "Pas compris"); if (v.disc === D) mlApres(); return; }
       you.className = "you"; you.textContent = h; D.tours.push({r:"moi", t:h});
       v.questions++; gagner(d.cas === "juste" ? 10 : 5, you); noterJour();
@@ -1732,7 +1741,7 @@ $("discBtn").onclick = () => { unlockAudio(); lancerDiscussion(); };
 // Parler sur la phrase ouverte : on la repete (l'IA dit ce qui etait bien ou a reprendre) ou on pose une
 // question dessus (un mot, la grammaire, le sens). La reponse prend la bulle du mode libre.
 const SCHEMA_LIGNE = {type:"OBJECT", properties:{heard:{type:"STRING"}, cas:{type:"STRING"}, mot:{type:"OBJECT", properties:{en:{type:"STRING"}, fr:{type:"STRING"}}, required:["en","fr"], propertyOrdering:["en","fr"]}, reply_en:{type:"STRING"}, chunks:{type:"ARRAY", items:{type:"OBJECT", properties:{en:{type:"STRING"}, fr:{type:"STRING"}}, required:["en","fr"], propertyOrdering:["en","fr"]}}, reply_fr:{type:"STRING"}}, required:["heard","cas","mot","reply_en","chunks","reply_fr"], propertyOrdering:["heard","cas","mot","reply_en","chunks","reply_fr"]};
-async function parlerLigne(you, aud){
+async function parlerLigne(you, aud, ecrit){
   const v = video, i = v?.ouverte, x = v?.subs[i]; if (!x || busy) { you?.remove(); return; }
   busy = true; mic.disabled = true; setStatus("");
   const box = x._ech, dots = el("div", "dots"); dots.append(el("i"), el("i"), el("i")); box.append(dots);
@@ -1740,15 +1749,15 @@ async function parlerLigne(you, aud){
   try {
     const d = await llm(`You are an English tutor. A French-speaking learner (level A2/B1) is studying this sentence from a YouTube video he is watching:
 "${x.en}" (French: "${x.fr || ""}")
-${avant ? `What you already said to each other about it:\n${avant}\n` : ""}The attached AUDIO is what he just said: either he repeats the sentence to practise, or he asks something about it (a word, the grammar, the meaning, how to say it), in French or in English.
-- "heard": his words, word for word. If the audio is silent or not intelligible, write "" and leave everything else empty: never guess.
+${avant ? `What you already said to each other about it:\n${avant}\n` : ""}${ecrit ? `What he just typed: """${ecrit}""" :` : `The attached AUDIO is what he just said:`} either he repeats the sentence to practise, or he asks something about it (a word, the grammar, the meaning, how to say it), in French or in English.
+- "heard": ${ecrit ? `copy what he typed.` : `his words, word for word. If the audio is silent or not intelligible, write "" and leave everything else empty: never guess.`}
 - "cas": "repete" if he repeated the sentence (even partly), "question" otherwise.
 - "mot": if he says he does not understand a word or an expression (or asks what it means), that word or expression as it is in the sentence, short ("en"), with its French meaning in this sentence ("fr", correct accents). Otherwise en "" and fr "".
 - "reply_en": in simple spoken English, 1 to 3 short sentences. "repete": say clearly if it was well said; otherwise name the word or words to fix and how they sound. "question": answer it simply and concretely about THIS sentence. No markdown.
 - "chunks": reply_en cut into consecutive pieces of 1 to 4 words, in order; joined with spaces they must give reply_en exactly. Keep idioms and set expressions in one piece. Each with "fr" = the French meaning of THAT piece.
 - "reply_fr": a natural French translation of reply_en (with « tu »).`, SCHEMA_LIGNE, aud);
     dots.remove(); if (video !== v) return;
-    const h = String(d.heard || "").trim();
+    const h = String(ecrit || d.heard || "").trim();
     if (!h) { montrerBas(you, "Pas compris"); return; }
     you.className = "you"; you.textContent = h;
     const ajout = d.mot?.en && d.mot?.fr ? ajouterVocPerso(v, {en:d.mot.en.trim(), fr:d.mot.fr.trim(), t:Math.round(x.t)}) : false;
@@ -3007,7 +3016,7 @@ $("askBtn").onclick = $("askHome").onclick = () => {
   if (listening) { stopVoulu = true; rec.stop(); }
   stopSpeak(); hidePop(); afficherQa(); ouvrir("qa");
 };
-const fermerQa = () => { qaDictee?.arreter(); fermer("qa"); stopSpeak(); };
+const fermerQa = () => { qaDictee?.arreter(); fermer("qa"); stopSpeak(); fermerSaisies(); };
 $("qa").onclick = e => { if (e.target.id === "qa" || e.target.closest("#qaClose")) fermerQa(); };
 
 /* ---------- IA (Gemini) ---------- */
@@ -4106,6 +4115,44 @@ async function ask(learner, youEl, opts = {}){
   }
 }
 
+// Un appui long sur un micro le remplace par un champ pour ecrire ; ce qu'on ecrit part au meme endroit que la voix.
+// Le petit micro a gauche du champ ramene a la voix. Le champ reste ouvert apres l'envoi (on peut enchainer).
+const ICO_ENVOI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+const ICO_MICRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function ecrireAuLieuDeParler(btn, envoyer){
+  btn.addEventListener("pointerdown", () => { clearTimeout(btn._lp); btn._lp = setTimeout(() => { btn._lp = 0; btn._long = Date.now(); vibre(12); ouvrirSaisie(btn, envoyer); }, 450); });
+  for (const t of ["pointerup", "pointerleave", "pointercancel"]) btn.addEventListener(t, () => clearTimeout(btn._lp));
+  btn.addEventListener("click", e => { if (Date.now() - (btn._long || 0) < 900) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);   // l'appui long n'est pas un toucher
+  btn.addEventListener("contextmenu", e => e.preventDefault());
+}
+function ouvrirSaisie(btn, envoyer){
+  const row = btn.closest(".row"); if (!row) return;
+  let s = row.nextElementSibling?.classList.contains("saisie") ? row.nextElementSibling : null;
+  if (!s) {
+    s = el("form", "saisie"); s._row = row;
+    const voix = el("button", "round svoix"), champ = el("input"), envoi = el("button", "round senvoi");
+    voix.type = "button"; voix.innerHTML = ICO_MICRO; voix.setAttribute("aria-label", "Revenir au micro");
+    champ.type = "text"; champ.placeholder = "Écris ici"; champ.autocomplete = "off"; champ.enterKeyHint = "send"; champ.setAttribute("aria-label", "Écrire au lieu de parler");
+    envoi.type = "submit"; envoi.innerHTML = ICO_ENVOI; envoi.setAttribute("aria-label", "Envoyer");
+    voix.onclick = () => fermerSaisie(s);
+    s.onsubmit = e => { e.preventDefault(); const t = champ.value.trim(); if (!t || busy) return; champ.value = ""; s._envoyer(t); };
+    s.append(voix, champ, envoi); row.after(s);
+  }
+  s._envoyer = envoyer; row.hidden = true; s.hidden = false; s.querySelector("input").focus();
+}
+function fermerSaisie(s){ if (!s) return; s.hidden = true; s._row.hidden = false; s.querySelector("input").blur(); }
+function fermerSaisies(){ document.querySelectorAll(".saisie").forEach(s => { if (!s.hidden) fermerSaisie(s); }); }
+// le texte ecrit, la ou irait la voix : discussion sur la video, phrase ouverte, ou conversation
+function envoyerTexte(t){
+  if (video) {
+    if (video.disc) { const you = el("div", "you", t); video.disc.fil.append(you); tourDiscussion(you, null, t); return; }
+    if (video.ouverte != null) { const you = el("div", "you", t); zone().append(you); parlerLigne(you, null, t); return; }
+    return;
+  }
+  submit(t);
+}
+ecrireAuLieuDeParler(mic, envoyerTexte);
+ecrireAuLieuDeParler($("qaMic"), t => poserQuestion(t));
 function submit(text){
   const t = (text || "").trim();
   if (!t || busy || enTransition || !started) return;
@@ -4147,7 +4194,7 @@ function modeConversation(libre){
   if (mainsLibres) mlWake(true);
 }
 function allerAccueil(){
-  if (busy) return;
+  if (busy) return; fermerSaisies();
   libererFlux();
   if (enreg && enreg.state === "recording") { jeterEnreg = "quitte"; enreg.stop(); }
   if (listening) { stopVoulu = true; rec.stop(); }

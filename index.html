@@ -647,14 +647,17 @@ body.home #stage::after{content:"";position:absolute;left:0;right:0;bottom:0;hei
 #qaMic.on{background:var(--live)}
 .exfr{display:block;color:var(--muted);font-size:.9rem}
 footer{padding:10px 18px 16px}
-/* ecrire au lieu de parler */
-.saisie{display:flex;align-items:center;gap:8px;animation:fondu .2s ease both}
-.saisie input{flex:1;min-width:0;height:52px;border-radius:999px;border:none;padding:0 18px;background:var(--soft);color:var(--ink);font:inherit;font-size:1rem}
-.saisie input:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0}
-.saisie .round{width:52px;height:52px;flex:none}
-.saisie .svoix{background:var(--soft);color:var(--muted)}
-.saisie .senvoi{background:var(--accent);color:var(--on-accent)}
-.saisie svg{width:22px;height:22px}
+/* ecrire au lieu de parler : une vraie zone d'ecriture */
+.saisie{display:flex;align-items:flex-end;gap:8px;animation:fondu .2s ease both}
+.svoix{flex:none;width:44px;height:44px;margin-bottom:4px;border:none;border-radius:50%;padding:0;background:var(--soft);color:var(--muted);display:grid;place-items:center}
+.svoix svg{width:20px;height:20px}
+.sboite{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;border-radius:24px;background:var(--soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 0%,transparent);transition:box-shadow .2s}
+.sboite:focus-within{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+.sboite textarea{flex:1;min-width:0;min-height:52px;max-height:168px;resize:none;border:none;outline:none;background:none;color:var(--ink);font:inherit;font-size:1.05rem;line-height:1.4;padding:14px 8px 14px 18px;overflow-y:auto;scrollbar-width:none}
+.sboite textarea::placeholder{color:var(--muted)}
+.senvoi{flex:none;width:40px;height:40px;margin:0 6px 6px 0;border:none;border-radius:50%;padding:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;transition:opacity .2s,transform .2s var(--rebond)}
+.senvoi:disabled{opacity:.3;transform:scale(.9)}
+.senvoi svg{width:20px;height:20px}
 .status{font-size:.88rem;color:var(--muted);min-height:1.2em;margin:0 0 10px;text-align:center}
 .row{display:flex;gap:10px;align-items:flex-end}
 .mainrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;position:relative}
@@ -4130,17 +4133,22 @@ function ouvrirSaisie(btn, envoyer){
   let s = row.nextElementSibling?.classList.contains("saisie") ? row.nextElementSibling : null;
   if (!s) {
     s = el("form", "saisie"); s._row = row;
-    const voix = el("button", "round svoix"), champ = el("input"), envoi = el("button", "round senvoi");
+    // une zone qui grandit avec le texte (jusqu'a 6 lignes, puis elle defile), l'envoi dedans, en bas a droite
+    const voix = el("button", "svoix"), boite = el("div", "sboite"), champ = el("textarea"), envoi = el("button", "senvoi");
     voix.type = "button"; voix.innerHTML = ICO_MICRO; voix.setAttribute("aria-label", "Revenir au micro");
-    champ.type = "text"; champ.placeholder = "Écris ici"; champ.autocomplete = "off"; champ.enterKeyHint = "send"; champ.setAttribute("aria-label", "Écrire au lieu de parler");
-    envoi.type = "submit"; envoi.innerHTML = ICO_ENVOI; envoi.setAttribute("aria-label", "Envoyer");
+    champ.rows = 1; champ.placeholder = "Écris ici…"; champ.autocomplete = "off"; champ.setAttribute("aria-label", "Écrire au lieu de parler");
+    envoi.type = "submit"; envoi.innerHTML = ICO_ENVOI; envoi.setAttribute("aria-label", "Envoyer"); envoi.disabled = true;
+    const ajuster = () => { champ.style.height = "auto"; champ.style.height = Math.min(champ.scrollHeight, 168) + "px"; envoi.disabled = !champ.value.trim(); };
+    champ.addEventListener("input", ajuster);
+    // sur ordinateur, Entree envoie (Maj+Entree : nouvelle ligne) ; sur telephone, Entree va a la ligne
+    champ.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); s.requestSubmit(); } });
     voix.onclick = () => fermerSaisie(s);
-    s.onsubmit = e => { e.preventDefault(); const t = champ.value.trim(); if (!t || busy) return; champ.value = ""; s._envoyer(t); };
-    s.append(voix, champ, envoi); row.after(s);
+    s.onsubmit = e => { e.preventDefault(); const t = champ.value.trim(); if (!t || busy) return; champ.value = ""; ajuster(); champ.focus(); s._envoyer(t); };
+    boite.append(champ, envoi); s.append(voix, boite); row.after(s); s._ajuster = ajuster;
   }
-  s._envoyer = envoyer; row.hidden = true; s.hidden = false; s.querySelector("input").focus();
+  s._envoyer = envoyer; row.hidden = true; s.hidden = false; s._ajuster(); s.querySelector("textarea").focus();
 }
-function fermerSaisie(s){ if (!s) return; s.hidden = true; s._row.hidden = false; s.querySelector("input").blur(); }
+function fermerSaisie(s){ if (!s) return; s.hidden = true; s._row.hidden = false; s.querySelector("textarea").blur(); }
 function fermerSaisies(){ document.querySelectorAll(".saisie").forEach(s => { if (!s.hidden) fermerSaisie(s); }); }
 // le texte ecrit, la ou irait la voix : discussion sur la video, phrase ouverte, ou conversation
 function envoyerTexte(t){

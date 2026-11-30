@@ -166,6 +166,7 @@ svg{width:24px;height:24px;flex:none}
 /* le bouton Talk flottant */
 .talkfab{display:none}
 body.home .talkfab{display:flex}
+body.home #vocBtn{display:none}   /* les fiches de vocabulaire : pendant les conversations, pas sur l'accueil */
 #filAjout{display:none}
 body.home #filAjout{display:grid}
 .talkfab{position:fixed;z-index:20;right:max(18px,calc((100vw - 620px) / 2 + 18px));bottom:calc(20px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 40%,transparent)}

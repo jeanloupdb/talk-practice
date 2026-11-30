@@ -135,6 +135,45 @@ svg{width:24px;height:24px;flex:none}
 #voiceStatus{position:relative;z-index:1;margin:0 18px;font-size:.85rem;color:var(--muted)}
 #feed{position:relative;z-index:1;flex:1;overflow-y:auto;padding:12px 22px 26px;display:flex;flex-direction:column;gap:18px}
 .empty{margin:auto 0;text-align:center;animation:entre .45s var(--ease) both}
+/* l'accueil : un fil de videos */
+.empty.fil{margin:0;text-align:left;display:flex;flex-direction:column;gap:14px;padding-bottom:96px}
+.filajout{align-self:stretch;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:none;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--card-line);color:var(--muted);font:inherit;font-size:.98rem;font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.filajout svg{width:20px;height:20px;color:var(--accent)}
+.filsec{font-size:.82rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:6px 0 8px}
+#filContinuer .wrangee .wcarte{flex:0 0 40%}
+.vsugs{display:flex;flex-direction:column;gap:22px}
+.vsug{display:flex;flex-direction:column;gap:10px;transition:opacity .3s,transform .3s}
+.vsug.part{opacity:0;transform:scale(.96)}
+.vsugbtn{display:block;width:100%;padding:0;border:none;background:none;-webkit-tap-highlight-color:transparent}
+.vsugmini{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:var(--soft)}
+.vsugmini img{width:100%;height:100%;object-fit:cover;display:block}
+.vsugbtn:active .vsugmini{transform:scale(.985)}
+.vsugniv{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font-size:.75rem;font-weight:800}
+.vsugpied{display:flex;align-items:flex-start;gap:12px}
+.vsugtxt{flex:1;min-width:0}
+.vsugtitre{font-size:1rem;font-weight:600;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vsugchaine{font-size:.85rem;color:var(--muted);margin-top:3px}
+.vsugavis{flex:none;display:flex;gap:2px}
+.pouce{width:38px;height:38px;border:none;border-radius:50%;padding:0;background:none;color:var(--muted);display:grid;place-items:center;transition:color .2s,background .2s}
+.pouce svg{width:19px;height:19px}
+.pouce.bas svg{transform:scaleY(-1)}
+.pouce.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.pouce.on svg path{fill:color-mix(in srgb,var(--accent) 35%,transparent)}
+.vsugskel .vsugmini{background:linear-gradient(100deg,var(--soft) 30%,color-mix(in srgb,var(--ink) 8%,var(--soft)) 50%,var(--soft) 70%) 0 0/250% 100%;animation:scintille 1.4s linear infinite}
+.vsugskel i{display:block;height:14px;border-radius:7px;background:var(--soft);width:80%}
+.vsugskel i+i{width:45%}
+.filplus{align-self:center;margin:8px 0;height:42px;padding:0 18px;border:none;border-radius:999px;background:var(--soft);color:var(--ink);font:inherit;font-size:.92rem;font-weight:600}
+/* le bouton Talk flottant */
+.talkfab{display:none}
+body.home .talkfab{display:flex}
+.talkfab{position:fixed;z-index:20;right:max(18px,calc((100vw - 620px) / 2 + 18px));bottom:calc(20px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 40%,transparent)}
+.talkfab button{border:none;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:8px}
+#fabTalk{height:56px;padding:0 10px 0 20px;font-size:1.02rem;font-weight:800;-webkit-touch-callout:none;user-select:none}
+#fabTalk svg{width:22px;height:22px}
+#fabMenu{width:44px;height:56px;justify-content:center;border-left:1px solid color-mix(in srgb,var(--on-accent) 25%,transparent)}
+#fabMenu svg{width:18px;height:18px}
+.parlersheet .choix{max-width:none;padding-bottom:6px}
+#parler #watchHome{display:none}
 .choix{display:flex;flex-direction:column;gap:12px;max-width:420px;margin:0 auto}
 .gros{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border:none;border-radius:999px;padding:18px 22px;font-size:1.1rem;font-weight:700;background:var(--accent);color:var(--on-accent);min-height:60px}
 .gros.second{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);min-height:56px;font-size:1rem;font-weight:600}
@@ -862,27 +901,16 @@ button:not(:disabled):active{transform:scale(.94)}
     <div id="lecteur" class="lecteur" hidden><div id="ytp"></div><span id="vretourInit"></span></div>
     <p id="voiceStatus"></p>
     <div id="feed" aria-live="polite">
-      <div class="empty" id="empty">
-        <div class="choix">
-          <div class="split">
-            <button class="defi" id="go">
-              <span class="defisur"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Continue the lesson</span>
-              <span class="defititre" id="goLabel">Practice</span>
-              <span class="defibas"><span class="defiseg" id="goPts"></span><span class="gojour" id="goJour"></span><span class="definiv" id="goNiv"></span></span>
-            </button>
-            <button class="defi splitchev" id="topicBtn" aria-label="Parler en premier, historique"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-          </div>
-          <div class="portes">
-          <button class="gros second" id="freeHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Free talk</button>
-          <button class="gros second" id="askHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.4A8.5 8.5 0 1 1 21 12z"/><text x="12" y="14.6" text-anchor="middle" font-size="7.5" font-weight="800" font-family="Figtree,system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing=".3">FR</text></svg>Ask in French</button>
-          <button class="gros second" id="watchHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg>Watch a video</button>
-          </div>
-          <p class="status" id="homeNote"></p>
-        </div>
+      <div class="empty fil" id="empty">
+        <button class="filajout" id="filAjout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>Ajouter une vidéo</button>
+        <div id="filContinuer"></div>
+        <div id="filVideos"></div>
+        <p class="status" id="homeNote"></p>
       </div>
     </div>
   </section>
 
+  <div class="talkfab"><button id="fabTalk" aria-label="Free talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Talk</button><button id="fabMenu" aria-label="Leçon, question en français, défis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div>
   <footer>
     <p class="status" id="status"></p>
     <div class="row mainrow">
@@ -928,6 +956,25 @@ button:not(:disabled):active{transform:scale(.94)}
     <div class="vphaut"><span></span><button id="vvocRetirer" hidden></button></div>
     <div id="vvocListe"></div>
     <div class="vpbas"><button class="round" id="vvocRetour" aria-label="Retour à la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+  </div>
+</div>
+<div class="sheetwrap" id="parler" hidden>
+  <div class="sheet parlersheet" role="dialog" aria-label="Parler">
+    <div class="choix">
+          <div class="split">
+            <button class="defi" id="go">
+              <span class="defisur"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Continue the lesson</span>
+              <span class="defititre" id="goLabel">Practice</span>
+              <span class="defibas"><span class="defiseg" id="goPts"></span><span class="gojour" id="goJour"></span><span class="definiv" id="goNiv"></span></span>
+            </button>
+            <button class="defi splitchev" id="topicBtn" aria-label="Parler en premier, historique"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+          <div class="portes">
+          <button class="gros second" id="freeHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Free talk</button>
+          <button class="gros second" id="askHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.4A8.5 8.5 0 1 1 21 12z"/><text x="12" y="14.6" text-anchor="middle" font-size="7.5" font-weight="800" font-family="Figtree,system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing=".3">FR</text></svg>Ask in French</button>
+          <button class="gros second" id="watchHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg>Watch a video</button>
+          </div>
+    </div>
   </div>
 </div>
 <div class="sheetwrap" id="vmotv" hidden>
@@ -1020,7 +1067,7 @@ function setStatus(t){ statusEl.textContent = t || ""; homeNote.textContent = t 
 /* Bouton retour du telephone (historique du navigateur) : une seule entree "dedans" posee des qu'on entre
    dans une conversation ou qu'on ouvre une fenetre. Retour = fermer la fenetre ouverte, sinon revenir a
    l'accueil ; on ne quitte l'appli qu'en faisant retour depuis l'accueil. */
-const FENETRES = ["settings", "mot", "roles", "qa", "vocab", "micro", "watch", "passages", "vvoc", "vmotv"];
+const FENETRES = ["settings", "mot", "roles", "qa", "vocab", "micro", "watch", "passages", "vvoc", "vmotv", "parler"];
 function navDedans(){ if (window.history.state?.tp !== "in") window.history.pushState({tp:"in"}, ""); }
 function ouvrir(id){ navDedans(); $(id).hidden = false; }
 window.addEventListener("popstate", () => {
@@ -1095,6 +1142,110 @@ function ecrireSous(v){
   try { localStorage.setItem(CLE_SOUS(v.id), d); }
   catch { try { purgerSous(v.id); localStorage.setItem(CLE_SOUS(v.id), d); } catch {} }   // plein : on retire les videos hors liste
 }
+/* ---------- L'accueil : un fil de videos ----------
+   Pas de profil a regler : les gouts se deduisent des pouces (en l'air / en bas) et des videos qu'on importe ou
+   regarde (avec la part vue). Gemini, avec la recherche Google, propose des videos ; chacune est verifiee aupres de
+   YouTube (elle existe, elle se lit hors de YouTube) avant d'etre montree. Le fil se garde une journee. */
+function avisVideos(){ if (!S.avis || typeof S.avis !== "object") S.avis = {}; return S.avis; }   // id -> {v:1|-1, titre, chaine, t}
+function vuesVideos(){ if (!Array.isArray(S.vues)) S.vues = []; return S.vues; }                  // historique plus long que les recentes
+function memoriserVue(id, titre, chaine, importe){
+  const l = vuesVideos().filter(x => x.id !== id), avant = vuesVideos().find(x => x.id === id) || {};
+  l.push({id, titre:titre || avant.titre || "", chaine:chaine || avant.chaine || "", importe:!!(importe || avant.importe), t:Date.now()}); S.vues = l.slice(-40); saveS();
+}
+function noterAvis(x, v){
+  const a = avisVideos(); if (a[x.id]?.v === v) delete a[x.id]; else a[x.id] = {v, titre:x.titre, chaine:x.chaine, t:Date.now()};
+  const cles = Object.keys(a); if (cles.length > 120) for (const k of cles.sort((p, q) => a[p].t - a[q].t).slice(0, cles.length - 120)) delete a[k];
+  saveS(); return a[x.id]?.v || 0;
+}
+const ytOembed = id => fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id)).then(r => r.ok ? r.json() : null).catch(() => null);
+async function rechercheVideos(prompt){
+  // Gemini avec la recherche Google (pas de schema impose avec cet outil : on lit le tableau JSON dans le texte)
+  for (const model of [MODELE_SOUS, MODELE_SECOURS]) {
+    const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), 70000);
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {signal:ctrl.signal, method:"POST", headers:{"Content-Type":"application/json", "x-goog-api-key":S.key},
+        body:JSON.stringify({contents:[{role:"user", parts:[{text:prompt}]}], tools:[{google_search:{}}], generationConfig:{temperature:.8, ...(model === MODELE_SOUS ? {thinkingConfig:{thinkingLevel:"low"}} : {})}})});
+      if (!r.ok) { if (r.status === 400 || r.status === 401 || r.status === 403) throw {code:"key"}; continue; }
+      const j = await r.json(), txt = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join(""), m = txt.match(/\[[\s\S]*\]/);
+      if (m) return JSON.parse(m[0]);
+    } catch (e) { if (e?.code === "key") throw e; }
+    finally { clearTimeout(minuteur); }
+  }
+  throw {code:"net"};
+}
+let suggEnCours = null;
+function chargerSuggestions(force){
+  if (suggEnCours) return suggEnCours;
+  const f = S.fil;
+  if (!force && f?.items?.filter(x => !avisVideos()[x.id] || avisVideos()[x.id].v > 0).length >= 4 && Date.now() - f.d < 20 * 3600e3) return Promise.resolve(f.items);
+  const a = avisVideos(), aimes = Object.entries(a).filter(([, x]) => x.v > 0).sort((p, q) => q[1].t - p[1].t).slice(0, 15);
+  const pasAimes = Object.entries(a).filter(([, x]) => x.v < 0).sort((p, q) => q[1].t - p[1].t).slice(0, 15);
+  const vues = [...vuesVideos()].reverse().slice(0, 15), part = id => { const e = videosVues().find(x => x.id === id); return e?.pos && e?.duree ? Math.round(e.pos / e.duree * 100) : null; };
+  const dejaVus = [...new Set([...Object.keys(a), ...vuesVideos().map(x => x.id), ...(f?.items || []).map(x => x.id)])];
+  const ligne = (t, c) => `"${t || "?"}"${c ? " (" + c + ")" : ""}`;
+  const prompt = `Find 14 real YouTube videos for a French-speaking learner of English (about B1 level) who watches videos to practise listening.
+${aimes.length ? "He LIKED: " + aimes.map(([, x]) => ligne(x.titre, x.chaine)).join(", ") + ".\n" : ""}${pasAimes.length ? "He DISLIKED (avoid this kind): " + pasAimes.map(([, x]) => ligne(x.titre, x.chaine)).join(", ") + ".\n" : ""}${vues.length ? "Videos he chose himself or watched (strong signal when imported or watched far): " + vues.map(x => ligne(x.titre, x.chaine) + (x.importe ? " [imported]" : "") + (part(x.id) != null ? " [watched " + part(x.id) + "%]" : "")).join(", ") + ".\n" : "He has no history yet: pick varied, popular, high-quality talks, interviews and explainers (tech, science, society, business, culture).\n"}Use Google Search to find REAL existing videos, in English, 4 to 30 minutes, with clear speech (talks, interviews, explainers, documentaries), embeddable. Mix: about 10 close to what he likes, 4 to explore something new. Never these video ids: ${dejaVus.join(", ") || "none"}.
+Answer ONLY with a JSON array, no text around: [{"url":"https://www.youtube.com/watch?v=...","niveau":"A2|B1|B2|C1"}]`;
+  suggEnCours = rechercheVideos(prompt).then(async l => {
+    const vus = new Set(dejaVus), ids = [];
+    for (const x of l || []) { const id = ytId(x?.url || ""); if (id && !vus.has(id)) { vus.add(id); ids.push({id, niveau:/^(A2|B1|B2|C1)$/.test(x.niveau) ? x.niveau : ""}); } }
+    // chaque video est verifiee aupres de YouTube : elle existe et se lit dans l'appli ; son titre et sa chaine viennent de YouTube
+    const ok = (await Promise.all(ids.map(async x => { const o = await ytOembed(x.id); return o ? {...x, titre:o.title || "", chaine:o.author_name || ""} : null; }))).filter(Boolean);
+    if (!ok.length) throw {code:"vide"};
+    S.fil = {d:Date.now(), items:ok.slice(0, 14)}; saveS(); return S.fil.items;
+  }).finally(() => { suggEnCours = null; });
+  return suggEnCours;
+}
+const ICO_POUCE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v9H4v-9z"/><path d="M7 11l4-7c1.3 0 2.3 1.1 2 2.4L12.5 10H19a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>';
+function carteSuggestion(x){
+  const c = el("div", "vsug"), b = el("button", "vsugbtn"), m = el("span", "vsugmini"), img = el("img");
+  img.src = "https://i.ytimg.com/vi/" + x.id + "/hqdefault.jpg"; img.alt = ""; img.loading = "lazy"; img.decoding = "async"; m.append(img);
+  if (x.niveau) m.append(el("span", "vsugniv", x.niveau));
+  b.append(m); b.onclick = () => { stopSpeak(); ouvrirVideo(x.id, "suggestion"); };
+  const pied = el("div", "vsugpied"), txt = el("div", "vsugtxt"); txt.append(el("div", "vsugtitre", x.titre || "Vidéo"), el("div", "vsugchaine", x.chaine || ""));
+  const avis = el("div", "vsugavis"), oui = el("button", "pouce"), non = el("button", "pouce bas");
+  oui.innerHTML = ICO_POUCE; non.innerHTML = ICO_POUCE; oui.setAttribute("aria-label", "J'aime"); non.setAttribute("aria-label", "Je n'aime pas");
+  const maj = v => { oui.classList.toggle("on", v > 0); non.classList.toggle("on", v < 0); };
+  maj(avisVideos()[x.id]?.v || 0);
+  oui.onclick = () => { vibre(8); maj(noterAvis(x, 1)); };
+  non.onclick = () => { vibre(8); const v = noterAvis(x, -1); maj(v); if (v < 0) { c.classList.add("part"); setTimeout(() => c.remove(), 320); } };
+  avis.append(oui, non); pied.append(txt, avis); c.append(b, pied);
+  return c;
+}
+function squelettes(n){ const w = el("div", "vsugs"); for (let i = 0; i < n; i++) { const c = el("div", "vsug vsugskel"); c.append(el("span", "vsugmini"), el("i"), el("i")); w.append(c); } return w; }
+function rendreAccueil(force){
+  // les videos commencees
+  const l = [...videosVues()].sort((p, q) => (q.t || 0) - (p.t || 0)), cont = $("filContinuer");
+  if (l.length) {
+    const r = el("div", "wrangee");
+    for (const x of l) {
+      const b = el("button", "wcarte"), m = el("span", "wmini"), img = el("img"); img.src = "https://i.ytimg.com/vi/" + x.id + "/mqdefault.jpg"; img.alt = ""; img.loading = "lazy"; m.append(img);
+      if (x.pos && x.duree) { const pg = el("span", "wprog"); pg.append(el("b")); pg.style.setProperty("--p", Math.min(1, x.pos / x.duree)); m.append(pg); }
+      b.append(m, el("span", "wt", x.titre || "Vidéo")); b.onclick = () => ouvrirVideo(x.id); r.append(b);
+    }
+    cont.replaceChildren(el("div", "filsec", "Continuer"), r);
+  } else cont.replaceChildren();
+  // les suggestions
+  const box = $("filVideos"), aff = items => {
+    const visibles = items.filter(x => (avisVideos()[x.id]?.v || 0) >= 0);
+    const w = el("div", "vsugs"); w.append(...visibles.map(carteSuggestion));
+    const plus = el("button", "filplus", "Nouvelles suggestions"); plus.onclick = () => rendreAccueil(true);
+    box.replaceChildren(el("div", "filsec", "Pour toi"), w, plus);
+  };
+  if (!S.key) { box.replaceChildren(el("p", "tip", "Ajoute ta clé Gemini dans les réglages pour recevoir des suggestions de vidéos.")); return; }
+  const f = S.fil;
+  if (f?.items?.length && !force) aff(f.items); else box.replaceChildren(el("div", "filsec", "Pour toi"), squelettes(3));
+  chargerSuggestions(force).then(items => { if (document.body.classList.contains("home")) aff(items); })
+    .catch(e => { console.error(e); if (!f?.items?.length || force) box.replaceChildren(el("div", "filsec", "Pour toi"), el("p", "tip", e?.code === "key" ? "Clé Gemini refusée : vérifie-la dans les réglages." : "Pas de suggestions pour l’instant (réseau ?). Réessaie plus tard."), (() => { const r = el("button", "filplus", "Réessayer"); r.onclick = () => rendreAccueil(true); return r; })()); });
+}
+$("filAjout").onclick = () => { if (busy) return; hidePop(); afficherWatch(); };
+// le bouton Talk : un toucher = conversation libre ; la fleche (ou un appui long) = lecon du jour, question en francais, defis
+$("fabTalk").onclick = () => { if (Date.now() - ($("fabTalk")._long || 0) < 900) return; $("freeHome").click(); };
+$("fabTalk").addEventListener("pointerdown", () => { const b = $("fabTalk"); clearTimeout(b._lp); b._lp = setTimeout(() => { b._long = Date.now(); vibre(12); ouvrir("parler"); }, 450); });
+for (const t of ["pointerup", "pointerleave", "pointercancel"]) $("fabTalk").addEventListener(t, () => clearTimeout($("fabTalk")._lp));
+$("fabTalk").addEventListener("contextmenu", e => e.preventDefault());
+$("fabMenu").onclick = () => { hidePop(); majDepart(); ouvrir("parler"); };
+$("parler").addEventListener("click", e => { if (e.target.id === "parler") { fermer("parler"); return; } if (e.target.closest("button")) setTimeout(() => { if (!$("parler").hidden) fermer("parler"); }, 0); });
 function videosVues(){ if (!Array.isArray(S.videos)) S.videos = []; return S.videos; }
 // ou on en est dans une video : pour la reprendre au bon moment (sauvegarde toutes les 5 s et en sortant)
 function memoVideo(v, t){
@@ -1127,7 +1278,7 @@ function quitterVideo(){
   clearInterval(video.tick); video = null; document.body.classList.remove("video"); feed.classList.remove("defile");
   $("lecteur").hidden = true; $("lecteur").innerHTML = '<div id="ytp"></div>' + VRETOUR;
 }
-async function ouvrirVideo(id){
+async function ouvrirVideo(id, source){
   if (!S.key) { openSettings(); return; }
   if (!$("watch").hidden) fermer("watch");
   setTheme(LIBRE); ouvrirFil(true); history = [];
@@ -1145,7 +1296,9 @@ async function ouvrirVideo(id){
   v.depart = reprise(videosVues().find(x => x.id === id));   // on reprend ou on s'etait arrete
   v.player = new YT.Player("ytp", {videoId:id, playerVars:{start:Math.max(0, v.depart - 2), autoplay:1, playsinline:1, rel:0, modestbranding:1, controls:0, disablekb:1, fs:0, iv_load_policy:3, cc_load_policy:0}, events:{
     onStateChange: e => { if (e.data === 1) { try { v.player.unloadModule("captions"); v.player.unloadModule("cc"); } catch {} } },
-    onReady: () => { v.tick = setInterval(() => suivreSous(v), 300); try { v.player.playVideo(); } catch {}   /* la video part toute seule */ try { v.titre = v.player.getVideoData().title || ""; } catch {} const avant = videosVues().find(x => x.id === id) || {}, l = videosVues().filter(x => x.id !== id); l.push({...avant, id, titre:v.titre || avant.titre || "", t:Date.now()}); S.videos = l.slice(-8); saveS(); purgerSous(id);
+    onReady: () => { v.tick = setInterval(() => suivreSous(v), 300); try { v.player.playVideo(); } catch {}   /* la video part toute seule */ try { v.titre = v.player.getVideoData().title || ""; } catch {} const avant = videosVues().find(x => x.id === id) || {}, l = videosVues().filter(x => x.id !== id); let chaine = ""; try { chaine = v.player.getVideoData().author || ""; } catch {}
+      l.push({...avant, id, titre:v.titre || avant.titre || "", chaine:chaine || avant.chaine || "", ...(source === "import" || avant.importe ? {importe:true} : {}), t:Date.now()}); S.videos = l.slice(-8);
+      memoriserVue(id, v.titre || avant.titre, chaine || avant.chaine, source === "import"); saveS(); purgerSous(id);
       if (v.depart) { const d = v.player.getDuration?.() || 0; if (d && v.seek) v.seek.style.setProperty("--p", v.depart / d); } },
     onError: () => {
       // certaines videos refusent d'etre lues hors de YouTube
@@ -1970,12 +2123,10 @@ function afficherWatch(){
     b.append(m, el("span", "wt", x.titre || "Vidéo")); b.setAttribute("aria-label", (reprise(x) ? "Reprendre " : "Regarder ") + (x.titre || "la vidéo"));
     b.onclick = () => ouvrirVideo(x.id); return b;
   };
-  const box = el("div", "wvids");
-  if (l.length) { box.append(carte(l[0], true)); if (l.length > 1) { const r = el("div", "wrangee"); r.append(...l.slice(1).map(x => carte(x))); box.append(r); } }
-  $("watchList").replaceChildren(box);
-  ouvrir("watch");
+  $("watchList").replaceChildren();   // (les videos commencees sont sur l'accueil)
+  ouvrir("watch"); setTimeout(() => $("watchUrl").focus(), 350);
 }
-function essayerLien(t){ const id = ytId(t); if (id) { ouvrirVideo(id); return true; } const i = $("watchUrl"); i.classList.remove("non"); void i.offsetWidth; i.classList.add("non"); return false; }
+function essayerLien(t){ const id = ytId(t); if (id) { ouvrirVideo(id, "import"); return true; } const i = $("watchUrl"); i.classList.remove("non"); void i.offsetWidth; i.classList.add("non"); return false; }
 $("watchHome").onclick = () => { if (busy) return; hidePop(); afficherWatch(); };
 $("watchUrl").oninput = () => { if (ytId($("watchUrl").value)) essayerLien($("watchUrl").value); };
 $("watchUrl").onkeydown = e => { if (e.key === "Enter") essayerLien($("watchUrl").value); };
@@ -1984,7 +2135,7 @@ $("watch").onclick = e => { if (e.target.id === "watch" || e.target.closest("#wa
 {
   const q = new URLSearchParams(location.search), partage = [q.get("u"), q.get("x"), q.get("t")].map(ytId).find(Boolean);
   if (q.has("u") || q.has("x") || q.has("t")) window.history.replaceState(null, "", location.pathname);
-  if (partage) setTimeout(() => ouvrirVideo(partage), 50);
+  if (partage) setTimeout(() => ouvrirVideo(partage, "import"), 50);
 }
 majVocBtn();
 
@@ -4226,7 +4377,7 @@ function allerAccueil(){
   mic.disabled = true;
   if (S.leconSuspendue) { S.lecon = S.leconSuspendue; delete S.leconSuspendue; saveS(); }
   entrainement = null; libre = null; boutonDefi(false); quitterVideo();
-  feed.replaceChildren(accueil); setStatus(""); document.body.classList.add("home"); majDepart();
+  feed.replaceChildren(accueil); setStatus(""); document.body.classList.add("home"); majDepart(); rendreAccueil();
   if (validationAccueil) { const v = validationAccueil; validationAccueil = null; animerValidation(v); }
   if (window.history.state?.tp === "in") window.history.replaceState(null, "");
 }
@@ -4418,7 +4569,7 @@ $("setClose").onclick = () => fermer("settings");
 $("settings").onclick = e => { if (e.target.id === "settings") fermer("settings"); };
 
 $("newTheme").onclick = allerAccueil;
-majDepart();
+majDepart(); rendreAccueil();
 
 if (!S.key) setStatus("Première fois ? Ajoute ta clé Gemini gratuite dans les réglages ⚙️.");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

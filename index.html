@@ -166,6 +166,8 @@ svg{width:24px;height:24px;flex:none}
 /* le bouton Talk flottant */
 .talkfab{display:none}
 body.home .talkfab{display:flex}
+#filAjout{display:none}
+body.home #filAjout{display:grid}
 .talkfab{position:fixed;z-index:20;right:max(18px,calc((100vw - 620px) / 2 + 18px));bottom:calc(20px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 40%,transparent)}
 .talkfab button{border:none;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:8px}
 #fabTalk{height:56px;padding:0 10px 0 20px;font-size:1.02rem;font-weight:800;-webkit-touch-callout:none;user-select:none}
@@ -893,6 +895,7 @@ button:not(:disabled):active{transform:scale(.94)}
         <button class="iconbtn" id="vocBtn" aria-label="Mes fiches de vocabulaire" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M7 10h7M7 14h4"/></svg>
         </button>
+        <button class="iconbtn" id="filAjout" aria-label="Ajouter une vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="iconbtn" id="gear" aria-label="Profil">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
         </button>
@@ -902,7 +905,6 @@ button:not(:disabled):active{transform:scale(.94)}
     <p id="voiceStatus"></p>
     <div id="feed" aria-live="polite">
       <div class="empty fil" id="empty">
-        <button class="filajout" id="filAjout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>Ajouter une vidéo</button>
         <div id="filContinuer"></div>
         <div id="filVideos"></div>
         <p class="status" id="homeNote"></p>
@@ -1201,6 +1203,7 @@ function carteSuggestion(x){
   const c = el("div", "vsug"), b = el("button", "vsugbtn"), m = el("span", "vsugmini"), img = el("img");
   img.src = "https://i.ytimg.com/vi/" + x.id + "/hqdefault.jpg"; img.alt = ""; img.loading = "lazy"; img.decoding = "async"; m.append(img);
   if (x.niveau) m.append(el("span", "vsugniv", x.niveau));
+  if (x.prog) { const pg = el("span", "wprog"); pg.append(el("b")); pg.style.setProperty("--p", x.prog); m.append(pg); }   // commencee : sa progression
   b.append(m); b.onclick = () => { stopSpeak(); ouvrirVideo(x.id, "suggestion"); };
   const pied = el("div", "vsugpied"), txt = el("div", "vsugtxt"); txt.append(el("div", "vsugtitre", x.titre || "Vidéo"), el("div", "vsugchaine", x.chaine || ""));
   const avis = el("div", "vsugavis"), oui = el("button", "pouce"), non = el("button", "pouce bas");
@@ -1214,29 +1217,21 @@ function carteSuggestion(x){
 }
 function squelettes(n){ const w = el("div", "vsugs"); for (let i = 0; i < n; i++) { const c = el("div", "vsug vsugskel"); c.append(el("span", "vsugmini"), el("i"), el("i")); w.append(c); } return w; }
 function rendreAccueil(force){
-  // les videos commencees
-  const l = [...videosVues()].sort((p, q) => (q.t || 0) - (p.t || 0)), cont = $("filContinuer");
-  if (l.length) {
-    const r = el("div", "wrangee");
-    for (const x of l) {
-      const b = el("button", "wcarte"), m = el("span", "wmini"), img = el("img"); img.src = "https://i.ytimg.com/vi/" + x.id + "/mqdefault.jpg"; img.alt = ""; img.loading = "lazy"; m.append(img);
-      if (x.pos && x.duree) { const pg = el("span", "wprog"); pg.append(el("b")); pg.style.setProperty("--p", Math.min(1, x.pos / x.duree)); m.append(pg); }
-      b.append(m, el("span", "wt", x.titre || "Vidéo")); b.onclick = () => ouvrirVideo(x.id); r.append(b);
-    }
-    cont.replaceChildren(el("div", "filsec", "Continuer"), r);
-  } else cont.replaceChildren();
-  // les suggestions
+  // une seule liste, sans titres : d'abord les videos commencees (avec leur progression), puis les suggestions
+  const commencees = [...videosVues()].sort((p, q) => (q.t || 0) - (p.t || 0)).map(x => ({id:x.id, titre:x.titre, chaine:x.chaine, prog:x.pos && x.duree ? Math.min(1, x.pos / x.duree) : 0}));
+  $("filContinuer").replaceChildren();
   const box = $("filVideos"), aff = items => {
-    const visibles = items.filter(x => (avisVideos()[x.id]?.v || 0) >= 0);
+    const deja = new Set(commencees.map(x => x.id));
+    const visibles = [...commencees, ...items.filter(x => !deja.has(x.id))].filter(x => (avisVideos()[x.id]?.v || 0) >= 0);
     const w = el("div", "vsugs"); w.append(...visibles.map(carteSuggestion));
     const plus = el("button", "filplus", "Nouvelles suggestions"); plus.onclick = () => rendreAccueil(true);
-    box.replaceChildren(el("div", "filsec", "Pour toi"), w, plus);
+    box.replaceChildren(w, plus);
   };
-  if (!S.key) { box.replaceChildren(el("p", "tip", "Ajoute ta clé Gemini dans les réglages pour recevoir des suggestions de vidéos.")); return; }
+  if (!S.key) { aff([]); box.append(el("p", "tip", "Ajoute ta clé Gemini dans les réglages pour recevoir des suggestions de vidéos.")); return; }
   const f = S.fil;
-  if (f?.items?.length && !force) aff(f.items); else box.replaceChildren(el("div", "filsec", "Pour toi"), squelettes(3));
+  if (f?.items?.length && !force) aff(f.items); else { aff([]); box.firstChild.append(...squelettes(3).children); }
   chargerSuggestions(force).then(items => { if (document.body.classList.contains("home")) aff(items); })
-    .catch(e => { console.error(e); if (!f?.items?.length || force) box.replaceChildren(el("div", "filsec", "Pour toi"), el("p", "tip", e?.code === "key" ? "Clé Gemini refusée : vérifie-la dans les réglages." : "Pas de suggestions pour l’instant (réseau ?). Réessaie plus tard."), (() => { const r = el("button", "filplus", "Réessayer"); r.onclick = () => rendreAccueil(true); return r; })()); });
+    .catch(e => { console.error(e); if (!f?.items?.length || force) box.replaceChildren(...(commencees.length ? [(() => { const w = el("div", "vsugs"); w.append(...commencees.map(carteSuggestion)); return w; })()] : []), el("p", "tip", e?.code === "key" ? "Clé Gemini refusée : vérifie-la dans les réglages." : "Pas de suggestions pour l’instant (réseau ?). Réessaie plus tard."), (() => { const r = el("button", "filplus", "Réessayer"); r.onclick = () => rendreAccueil(true); return r; })()); });
 }
 $("filAjout").onclick = () => { if (busy) return; hidePop(); afficherWatch(); };
 // le bouton Talk : un toucher = conversation libre ; la fleche (ou un appui long) = lecon du jour, question en francais, defis

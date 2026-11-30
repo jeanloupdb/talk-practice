@@ -344,7 +344,10 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .vsaut.droite{right:12%}.vsaut.gauche{left:12%}
 @keyframes vsaut{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
 .vvocbtn{left:auto;right:8px}
-.voeil{left:auto;right:52px}
+.voeil{display:none}
+.vvtx .vvson.vvsig{color:var(--accent)}
+.vvtx .vvsig svg{width:13px;height:13px}
+.lecteur:not(.plein) .vvocbtn,.lecteur:not(.plein) .vplein{display:none}
 .voeil.on{background:var(--accent);color:var(--on-accent)}
 .voeil svg{width:18px;height:18px}
 /* ecoute d'abord : le texte de la phrase pas encore entendue est floute (on voit sa longueur, pas ses mots) */
@@ -927,7 +930,7 @@ button:not(:disabled):active{transform:scale(.94)}
   <footer>
     <p class="status" id="status"></p>
     <div class="row mainrow">
-      <button class="round" id="gardeBtn" aria-label="Mes passages gardés" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></button>
+      <button class="round" id="gardeBtn" aria-label="Ma liste : mots et moments gardés" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
       <button class="round" id="playBtn" aria-label="Lecture" hidden></button>
       <button class="round" id="mlBtn" aria-label="Mode mains libres" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9.5" y="4" width="5" height="9" rx="2.5"/><path d="M7.5 11a4.5 4.5 0 0 0 9 0M12 15.5V19"/><path d="M4 8.5a7.5 7.5 0 0 0 0 6M20 8.5a7.5 7.5 0 0 1 0 6"/></svg>
@@ -1355,6 +1358,12 @@ function basculerPlein(v, forcer){
   if (on) navDedans();
   v.cur = -2;
 }
+// tourner le telephone : paysage = plein ecran, portrait = on en sort (sauf dans une discussion ou une phrase ouverte)
+matchMedia("(orientation: landscape)").addEventListener("change", e => {
+  const v = video; if (!v || v.disc || v.ouverte != null) return;
+  const plein = $("lecteur").classList.contains("plein");
+  if (e.matches && !plein) basculerPlein(v, true); else if (!e.matches && plein) basculerPlein(v, false);
+});
 // sortie du plein ecran par le systeme (geste, touche retour) : on suit
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("lecteur").classList.contains("plein") && video) basculerPlein(video, false); });
 function commandesVideo(v){
@@ -2059,7 +2068,12 @@ function majRetirer(){ const b = $("vvocRetirer"); b.hidden = !vocSel.size; b.te
 function rendreVoc(id){
   vocSel.clear(); majRetirer();
   const l = vocAffiche(id);
-  $("vvocListe").replaceChildren(l.length ? listeVoc(l, id, false) : el("p", "tip vvide", "Vidéo en pause : appui long sur un mot pour l’ajouter ici. Glisse sur les mots voisins pour une expression."));
+  const moments = passages().filter(q => q.v === id).sort((p, q) => p.t - q.t);
+  const parts = [];
+  if (l.length) parts.push(listeVoc(l, id, false));
+  if (moments.length) parts.push(listeMoments(moments, id));
+  if (!parts.length) parts.push(el("p", "tip vvide", "Vidéo en pause : appui long sur un mot pour l’ajouter ici. Glisse sur les mots voisins pour une expression. Le signet d’une phrase y garde le moment."));
+  $("vvocListe").replaceChildren(...parts);
   $("vvocListe")._id = id;
 }
 const ICO_CROIX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>';
@@ -2087,6 +2101,20 @@ function listeVoc(items, id, retires){
 }
 // Le panneau d'un mot (monte du bas) : le mot, un gros bouton pour l'ecouter, une frise de la video avec un point
 // par endroit ou il est dit, et une carte par endroit (moment + extrait) qui y amene la video.
+// les moments gardes (signet d'une phrase) : la phrase, son moment ; un toucher y amene la video, la croix le retire
+const ICO_SIGNET_PLEIN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>';
+function listeMoments(moments, id){
+  const ul = el("div", "vvliste moments");
+  for (const q of moments) {
+    const b = el("div", "vvl"), tx = el("button", "vvtx"), ok = el("button", "vvok"), ic = el("span", "vvson vvsig"); ic.innerHTML = ICO_SIGNET_PLEIN;
+    tx.append(ic, el("span", "vven", q.en), el("span", "vvfr", mmss(q.t) + (q.fr ? "  " + q.fr : "")));
+    tx.onclick = () => { const v = video; if (!v || v.id !== id) return; fermer("vvoc"); stopSpeak(); setTimeout(() => { const i = v.subs.findIndex(x => Math.abs(x.t - q.t) < .6 || x.en === q.en); if (i >= 0) { finParcours(v); toucherLigne(v, i); } else { try { v.player.seekTo(Math.max(0, q.t - .3), true); } catch {} } }, 230); };
+    ok.innerHTML = ICO_CROIX; ok.setAttribute("aria-label", "Retirer ce moment");
+    ok.onclick = () => { S.passages = passages().filter(x => x !== q); saveS(); const s2 = video?.subs.find(x => x.en === q.en); if (s2) s2.garde = false; b.classList.add("part"); setTimeout(() => rendreVoc(id), 240); };
+    b.append(tx, ok); ul.append(b);
+  }
+  return ul;
+}
 function menuMot(b, x, id){
   const v = video, re = motifVoc(x), lieux = [];
   if (v && v.id === id && re) v.subs.forEach((s, i) => { const r = re.exec(s.en.toLowerCase()); if (r && lieux.length < 20) lieux.push({i, s, d:r.index + r[1].length, f:r.index + r[1].length + r[2].length}); });
@@ -2149,7 +2177,7 @@ $("playBtn").onclick = () => {
   if (v.ouverte != null && v.ouverte !== ici) { jouerLigne(v, v.ouverte, 1); return; }   // on a navigue vers une autre phrase : on repart de la
   finParcours(v); v.ouverte = null; v.cur = -2; v.veutJouer = true; pb_charge(true); v.player.playVideo();
 };
-$("gardeBtn").onclick = () => { if (busy) return; try { video?.player?.pauseVideo?.(); } catch {} hidePop(); afficherPassages(); };
+$("gardeBtn").onclick = () => { if (busy || !video) return; hidePop(); afficherVocVideo(); };   // ma liste : mots, puis moments gardes
 $("passages").onclick = e => { if (e.target.id === "passages" || e.target.closest("#passagesClose")) { fermer("passages"); stopSpeak(); } };
 // la feuille Watch : coller un lien, ou reprendre une video recente
 function afficherWatch(){
@@ -4554,6 +4582,7 @@ function rendreReglages(){
       ligneReg("Voix", voixLabel, () => setPage("voix")),
       ligneReg("Écoute", ecouteGemini() ? "Gemini" : "Dictée Chrome", () => setPage("ecoute")),
       ligneReg("Vitesse", vit, () => setPage("vitesse")),
+      ligneReg("Sous-titres", S.ecouteDabord ? "Floutés en lecture" : "Visibles", () => setPage("soustitres")),
       ligneReg("Clés", S.key ? (S.azKey ? "Gemini, Azure" : "Gemini") : "Gemini manquante", () => setPage("cles"), S.key ? "" : "alerte"),
       ligneReg("Mémoire", memo().length ? memo().length + (memo().length > 1 ? " faits" : " fait") : "vide", () => setPage("memo"))
     );
@@ -4578,6 +4607,11 @@ function rendreReglages(){
     const gem = ligneRadio("Gemini", ENREG_OK ? "entend ta vraie prononciation" : "indisponible dans ce navigateur", ecouteGemini(), () => { if (ENREG_OK) { S.ecoute = "gemini"; saveS(); rendreReglages(); } });
     const chr = ligneRadio("Dictée Chrome", SR ? "texte seulement, un peu plus rapide" : "indisponible dans ce navigateur", !ecouteGemini(), () => { if (SR) { S.ecoute = "chrome"; if (mainsLibres) mlStop("", true); saveS(); rendreReglages(); } });
     body.replaceChildren(gem, chr);
+  } else if (pageReg === "soustitres") {
+    titre.textContent = "Sous-titres";
+    body.replaceChildren(
+      ligneRadio("Visibles", "toujours lisibles", !S.ecouteDabord, () => { S.ecouteDabord = false; saveS(); if (video) majFlou(video, true); rendreReglages(); }),
+      ligneRadio("Floutés pendant la lecture", "un œil au milieu les montre ; nets en pause", !!S.ecouteDabord, () => { S.ecouteDabord = true; saveS(); if (video) majFlou(video, true); rendreReglages(); }));
   } else if (pageReg === "vitesse") {
     titre.textContent = "Vitesse";
     body.replaceChildren(...VITESSES.map(([v, n]) => ligneRadio(n, "", Number(S.speed) === Number(v), () => { S.speed = Number(v); saveS(); rendreReglages(); })));
@@ -4604,7 +4638,7 @@ function rendreReglages(){
 function setPage(pg){ pageReg = pg; provVue = null; rendreReglages(); $("settings").querySelector(".sheet").scrollTop = 0; }
 function openSettings(){ pageReg = "main"; rendreReglages(); ouvrir("settings"); }
 $("gear").onclick = openSettings;
-const SOUS_REGLAGES = ["voix", "ecoute", "vitesse", "cles", "memo"];
+const SOUS_REGLAGES = ["voix", "ecoute", "vitesse", "cles", "memo", "soustitres"];
 $("setBack").onclick = () => setPage(SOUS_REGLAGES.includes(pageReg) ? "reglages" : "main");
 $("setClose").onclick = () => fermer("settings");
 $("settings").onclick = e => { if (e.target.id === "settings") fermer("settings"); };

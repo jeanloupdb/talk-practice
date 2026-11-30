@@ -171,10 +171,8 @@ body.home #vocBtn{display:none}   /* les fiches de vocabulaire : pendant les con
 body.home #filAjout{display:grid}
 .talkfab{position:fixed;z-index:20;right:max(18px,calc((100vw - 620px) / 2 + 18px));bottom:calc(20px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 40%,transparent)}
 .talkfab button{border:none;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:8px}
-#fabTalk{height:56px;padding:0 10px 0 20px;font-size:1.02rem;font-weight:800;-webkit-touch-callout:none;user-select:none}
+#fabTalk{height:56px;padding:0 22px 0 20px;font-size:1.02rem;font-weight:800;-webkit-touch-callout:none;user-select:none}
 #fabTalk svg{width:22px;height:22px}
-#fabMenu{width:44px;height:56px;justify-content:center;border-left:1px solid color-mix(in srgb,var(--on-accent) 25%,transparent)}
-#fabMenu svg{width:18px;height:18px}
 .parlersheet .choix{max-width:none;padding-bottom:6px}
 #parler #watchHome{display:none}
 .choix{display:flex;flex-direction:column;gap:12px;max-width:420px;margin:0 auto}
@@ -913,7 +911,7 @@ button:not(:disabled):active{transform:scale(.94)}
     </div>
   </section>
 
-  <div class="talkfab"><button id="fabTalk" aria-label="Free talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Talk</button><button id="fabMenu" aria-label="Leçon, question en français, défis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div>
+  <div class="talkfab"><button id="fabTalk" aria-label="Free talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Talk</button></div>
   <footer>
     <p class="status" id="status"></p>
     <div class="row mainrow">
@@ -1235,12 +1233,8 @@ function rendreAccueil(force){
     .catch(e => { console.error(e); if (!f?.items?.length || force) box.replaceChildren(...(commencees.length ? [(() => { const w = el("div", "vsugs"); w.append(...commencees.map(carteSuggestion)); return w; })()] : []), el("p", "tip", e?.code === "key" ? "Clé Gemini refusée : vérifie-la dans les réglages." : "Pas de suggestions pour l’instant (réseau ?). Réessaie plus tard."), (() => { const r = el("button", "filplus", "Réessayer"); r.onclick = () => rendreAccueil(true); return r; })()); });
 }
 $("filAjout").onclick = () => { if (busy) return; hidePop(); afficherWatch(); };
-// le bouton Talk : un toucher = conversation libre ; la fleche (ou un appui long) = lecon du jour, question en francais, defis
-$("fabTalk").onclick = () => { if (Date.now() - ($("fabTalk")._long || 0) < 900) return; $("freeHome").click(); };
-$("fabTalk").addEventListener("pointerdown", () => { const b = $("fabTalk"); clearTimeout(b._lp); b._lp = setTimeout(() => { b._long = Date.now(); vibre(12); ouvrir("parler"); }, 450); });
-for (const t of ["pointerup", "pointerleave", "pointercancel"]) $("fabTalk").addEventListener(t, () => clearTimeout($("fabTalk")._lp));
-$("fabTalk").addEventListener("contextmenu", e => e.preventDefault());
-$("fabMenu").onclick = () => { hidePop(); majDepart(); ouvrir("parler"); };
+// le bouton Talk : il ouvre toujours le menu (conversation libre, lecon du jour, question en francais, defis)
+$("fabTalk").onclick = () => { hidePop(); majDepart(); ouvrir("parler"); };
 $("parler").addEventListener("click", e => { if (e.target.id === "parler") { fermer("parler"); return; } if (e.target.closest("button")) setTimeout(() => { if (!$("parler").hidden) fermer("parler"); }, 0); });
 function videosVues(){ if (!Array.isArray(S.videos)) S.videos = []; return S.videos; }
 // ou on en est dans une video : pour la reprendre au bon moment (sauvegarde toutes les 5 s et en sortant)

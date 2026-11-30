@@ -1300,7 +1300,7 @@ async function ouvrirVideo(id, source){
   $("lecteur").querySelector(".voeil")?.classList.toggle("on", !!S.ecouteDabord);
   v.oeilVue = el("button", "vflouoeil"); v.oeilVue.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   v.oeilVue.setAttribute("aria-label", "Voir les sous-titres"); v.oeilVue.hidden = true;
-  v.oeilVue.onclick = e => { e.stopPropagation(); v.revele = true; v.glisseT = Date.now(); vibre(6); majFlou(v, true); };
+  v.oeilVue.onclick = e => { e.stopPropagation(); v.revele = true; v.force = null; v.glisseT = Date.now(); vibre(6); majFlou(v, true); };
   v.vue.append(v.oeilVue);
   // appui maintenu sur les sous-titres pendant la lecture : on voit tout tant qu'on tient (coup d'oeil)
   v.vue.addEventListener("pointerdown", () => { clearTimeout(v.reveleT); v.reveleT = setTimeout(() => { if (!S.ecouteDabord || v.libre || v.revele) return; v.revele = "doigt"; majFlou(v, true); }, 220); });
@@ -1618,6 +1618,8 @@ function toucherLigne(v, i){
   if (v.ouverte === i) { hidePop(); return; }   // deja ouverte : un toucher ne fait que fermer la bulle d'un mot
   let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
   if (v.ouverte == null && i === v.cur && !joue) { hidePop(); return; }   // deja en pause dessus : les details passent par le bouton ⋯
+  // en lecture, toucher la phrase en cours ne met pas en pause : il bascule flou / net (jusqu'a la prochaine pause)
+  if (v.ouverte == null && i === v.cur && joue) { v.force = !v.vue.classList.contains("flou"); v.revele = false; vibre(5); majFlou(v, true); return; }
   stopSpeak(); hidePop(); finParcours(v);
   v.ouverte = null; v.lent = false; v.cur = -2; v.attSous = false;
   // la video ne bouge pas tout de suite : on met en pause et on affiche la phrase touchee ; le recalage (un peu
@@ -1659,8 +1661,8 @@ function basculerEcoute(){
 function majFlou(v, forcer){
   // mode oeil : pendant la lecture tout est flou, avec un oeil par-dessus qui devoile ; en pause, tout est net
   let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
-  if (!joue && v.revele) v.revele = false;   // la prochaine lecture repart floue
-  const flou = !!S.ecouteDabord && joue && !v.revele, cle = [flou, v.lo, v.hi].join("|");
+  if (!joue && (v.revele || v.force != null)) { v.revele = false; v.force = null; }   // la prochaine lecture repart selon le reglage
+  const flou = joue && (v.force != null ? v.force : (!!S.ecouteDabord && !v.revele)), cle = [flou, v.lo, v.hi].join("|");
   if (v.oeilVue) v.oeilVue.hidden = !flou;
   if (!forcer && cle === v.flouCle) return; v.flouCle = cle;
   v.vue.classList.toggle("flou", flou);

@@ -349,9 +349,13 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .voeil svg{width:18px;height:18px}
 /* ecoute d'abord : le texte de la phrase pas encore entendue est floute (on voit sa longueur, pas ses mots) */
 .sl .txv,.vsousplein .txv{transition:filter .35s ease}
-.sl.flou .txv{filter:blur(7px)}
+.sousvue.flou .sl .txv{filter:blur(7px)}
+.sousvue.flou .vmot{pointer-events:none}
+.vflouoeil{position:absolute;z-index:3;left:50%;top:38%;width:64px;height:64px;margin:-32px 0 0 -32px;border:none;border-radius:50%;padding:0;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);display:grid;place-items:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:popin .3s var(--rebond) both}
+.vflouoeil svg{width:28px;height:28px}
+.vflouoeil[hidden]{display:none}
 .vsousplein.flou .txv{filter:blur(8px)}
-.sl.flou .vmot{pointer-events:none}
+
 /* vocabulaire en preparation : l'icone palit, un anneau fin se remplit a mesure que les morceaux sont lus */
 .vvocbtn.vprep svg{opacity:.45}
 .vvocbtn.vprep::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;background:conic-gradient(var(--ink) calc(var(--p, 0) * 360deg), color-mix(in srgb, var(--ink) 18%, transparent) 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
@@ -1291,9 +1295,13 @@ async function ouvrirVideo(id, source){
   mainsLibres = false; mlMaj(); boutonFin(false); $("askBtn").hidden = true; $("gardeBtn").hidden = false; $("playBtn").hidden = false; $("discBtn").hidden = false; $("playBtn").innerHTML = PLAY; $("playBtn")._joue = false; majLeconChip(); mic.disabled = false; xpSession = 0;
   $("lecteur").innerHTML = '<div id="ytp"></div>' + VRETOUR; $("lecteur").hidden = false; commandesVideo(v);
   $("lecteur").querySelector(".voeil")?.classList.toggle("on", !!S.ecouteDabord);
+  v.oeilVue = el("button", "vflouoeil"); v.oeilVue.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  v.oeilVue.setAttribute("aria-label", "Voir les sous-titres"); v.oeilVue.hidden = true;
+  v.oeilVue.onclick = e => { e.stopPropagation(); v.revele = true; v.glisseT = Date.now(); vibre(6); majFlou(v, true); };
+  v.vue.append(v.oeilVue);
   // appui maintenu sur les sous-titres pendant la lecture : on voit tout tant qu'on tient (coup d'oeil)
-  v.vue.addEventListener("pointerdown", () => { clearTimeout(v.reveleT); v.reveleT = setTimeout(() => { if (!S.ecouteDabord || v.libre) return; v.revele = true; majFlou(v, true); }, 220); });
-  for (const t of ["pointerup", "pointercancel", "pointerleave"]) v.vue.addEventListener(t, () => { clearTimeout(v.reveleT); if (v.revele) { v.revele = false; v.glisseT = Date.now(); majFlou(v, true); } });
+  v.vue.addEventListener("pointerdown", () => { clearTimeout(v.reveleT); v.reveleT = setTimeout(() => { if (!S.ecouteDabord || v.libre || v.revele) return; v.revele = "doigt"; majFlou(v, true); }, 220); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) v.vue.addEventListener(t, () => { clearTimeout(v.reveleT); if (v.revele === "doigt") { v.revele = false; v.glisseT = Date.now(); majFlou(v, true); } });
   v.veutJouer = true; pb_charge(true);   // la video va partir seule : chargement jusqu'a ce qu'elle joue vraiment
   await chargerYT(); if (video !== v) return;
   v.depart = reprise(videosVues().find(x => x.id === id));   // on reprend ou on s'etait arrete
@@ -1636,19 +1644,18 @@ function jouerLigne(v, i, vitesse){
 function basculerEcoute(){
   S.ecouteDabord = !S.ecouteDabord; saveS(); vibre(8);
   const b = $("lecteur").querySelector(".voeil"); b?.classList.toggle("on", !!S.ecouteDabord);
-  const t = el("div", "vtoast", S.ecouteDabord ? "Écoute d’abord : le texte arrive après le son" : "Sous-titres visibles"); $("lecteur").append(t); setTimeout(() => t.remove(), 1800);
+  const t = el("div", "vtoast", S.ecouteDabord ? "Sous-titres floutés pendant la lecture" : "Sous-titres visibles"); $("lecteur").append(t); setTimeout(() => t.remove(), 1800);
   if (video) majFlou(video, true);
 }
 function majFlou(v, forcer){
+  // mode oeil : pendant la lecture tout est flou, avec un oeil par-dessus qui devoile ; en pause, tout est net
   let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
-  const mode = !!S.ecouteDabord, cle = [mode, v.lo, v.hi, v.cur, joue, Math.floor((v.maxT || 0) * 2), v.revele].join("|");
+  if (!joue && v.revele) v.revele = false;   // la prochaine lecture repart floue
+  const flou = !!S.ecouteDabord && joue && !v.revele, cle = [flou, v.lo, v.hi].join("|");
+  if (v.oeilVue) v.oeilVue.hidden = !flou;
   if (!forcer && cle === v.flouCle) return; v.flouCle = cle;
-  const fin = j => v.subs[j + 1]?.t ?? (v.subs[j]?.t + 4);   // une phrase finit quand la suivante commence
-  [...v.sous.children].forEach((l, k) => {
-    const j = v.lo + k, x = v.subs[j];
-    l.classList.toggle("flou", mode && !v.revele && !!x && fin(j) > (v.maxT || 0) + .2 && !(!joue && j === v.cur));
-  });
-  if (v.sousPlein) v.sousPlein.classList.toggle("flou", mode && !v.revele && joue && v.cur >= 0 && fin(v.cur) > (v.maxT || 0) + .2);
+  v.vue.classList.toggle("flou", flou);
+  if (v.sousPlein) v.sousPlein.classList.toggle("flou", flou);
 }
 function placerSous(v){
   const f = v.ouverte ?? v.cur;

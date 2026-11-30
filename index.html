@@ -344,6 +344,14 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .vsaut.droite{right:12%}.vsaut.gauche{left:12%}
 @keyframes vsaut{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
 .vvocbtn{left:auto;right:8px}
+.voeil{left:auto;right:52px}
+.voeil.on{background:var(--accent);color:var(--on-accent)}
+.voeil svg{width:18px;height:18px}
+/* ecoute d'abord : le texte de la phrase pas encore entendue est floute (on voit sa longueur, pas ses mots) */
+.sl .txv,.vsousplein .txv{transition:filter .35s ease}
+.sl.flou .txv{filter:blur(7px)}
+.vsousplein.flou .txv{filter:blur(8px)}
+.sl.flou .vmot{pointer-events:none}
 /* vocabulaire en preparation : l'icone palit, un anneau fin se remplit a mesure que les morceaux sont lus */
 .vvocbtn.vprep svg{opacity:.45}
 .vvocbtn.vprep::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;background:conic-gradient(var(--ink) calc(var(--p, 0) * 360deg), color-mix(in srgb, var(--ink) 18%, transparent) 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
@@ -1246,8 +1254,9 @@ function memoVideo(v, t){
 function reprise(e){ return e?.pos > 8 && !(e.duree && e.pos > e.duree - 15) ? e.pos : 0; }
 const ICO_LISTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>';
 const VRETOUR = '<button class="vretour" aria-label="Retour à l’accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>'
+  + '<button class="vretour voeil" aria-label="Écoute d\u2019abord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>'
   + '<button class="vretour vvocbtn" aria-label="Vocabulaire de la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>';
-$("lecteur").onclick = e => { const vb = e.target.closest(".vvocbtn"); if (vb) { if (!vb.classList.contains("vprep")) afficherVocVideo(); else { const pr = video?.vocProg; setStatus("Vocabulaire en préparation" + (pr && pr[1] > 1 ? " " + pr[0] + "/" + pr[1] : "") + "…"); clearTimeout(vb._st); vb._st = setTimeout(() => setStatus(""), 2500); } return; } if (e.target.closest(".vretour")) { if (!revenirVideo(video)) allerAccueil(); } };
+$("lecteur").onclick = e => { if (e.target.closest(".voeil")) { basculerEcoute(); return; } const vb = e.target.closest(".vvocbtn"); if (vb) { if (!vb.classList.contains("vprep")) afficherVocVideo(); else { const pr = video?.vocProg; setStatus("Vocabulaire en préparation" + (pr && pr[1] > 1 ? " " + pr[0] + "/" + pr[1] : "") + "…"); clearTimeout(vb._st); vb._st = setTimeout(() => setStatus(""), 2500); } return; } if (e.target.closest(".vretour")) { if (!revenirVideo(video)) allerAccueil(); } };
 // la fleche en haut a gauche : depuis un etat secondaire (discussion, details d'une phrase, micro, plein ecran),
 // elle ramene a la video ; depuis la video elle-meme, elle revient a l'accueil
 function revenirVideo(v){
@@ -1281,9 +1290,14 @@ async function ouvrirVideo(id, source){
   if (garde) { v.subs = garde.subs; v.modeles = garde.modeles || {}; for (const [k, e] of Object.entries(garde.blocs || {})) { v.blocs.set(+k, e); if (e === "ok" && !v.modeles[k]) v.modeles[k] = "?"; } dessinerSous(v); }   // (tranche d'avant cette version : modele inconnu, refaite par Flash)
   mainsLibres = false; mlMaj(); boutonFin(false); $("askBtn").hidden = true; $("gardeBtn").hidden = false; $("playBtn").hidden = false; $("discBtn").hidden = false; $("playBtn").innerHTML = PLAY; $("playBtn")._joue = false; majLeconChip(); mic.disabled = false; xpSession = 0;
   $("lecteur").innerHTML = '<div id="ytp"></div>' + VRETOUR; $("lecteur").hidden = false; commandesVideo(v);
+  $("lecteur").querySelector(".voeil")?.classList.toggle("on", !!S.ecouteDabord);
+  // appui maintenu sur les sous-titres pendant la lecture : on voit tout tant qu'on tient (coup d'oeil)
+  v.vue.addEventListener("pointerdown", () => { clearTimeout(v.reveleT); v.reveleT = setTimeout(() => { if (!S.ecouteDabord || v.libre) return; v.revele = true; majFlou(v, true); }, 220); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) v.vue.addEventListener(t, () => { clearTimeout(v.reveleT); if (v.revele) { v.revele = false; v.glisseT = Date.now(); majFlou(v, true); } });
   v.veutJouer = true; pb_charge(true);   // la video va partir seule : chargement jusqu'a ce qu'elle joue vraiment
   await chargerYT(); if (video !== v) return;
   v.depart = reprise(videosVues().find(x => x.id === id));   // on reprend ou on s'etait arrete
+  v.maxT = v.depart || 0;   // (ce qui precede la reprise a deja ete entendu)
   v.player = new YT.Player("ytp", {videoId:id, playerVars:{start:Math.max(0, v.depart - 2), autoplay:1, playsinline:1, rel:0, modestbranding:1, controls:0, disablekb:1, fs:0, iv_load_policy:3, cc_load_policy:0}, events:{
     onStateChange: e => { if (e.data === 1) { try { v.player.unloadModule("captions"); v.player.unloadModule("cc"); } catch {} } },
     onReady: () => { v.tick = setInterval(() => suivreSous(v), 300); try { v.player.playVideo(); } catch {}   /* la video part toute seule */ try { v.titre = v.player.getVideoData().title || ""; } catch {} const avant = videosVues().find(x => x.id === id) || {}, l = videosVues().filter(x => x.id !== id); let chaine = ""; try { chaine = v.player.getVideoData().author || ""; } catch {}
@@ -1460,6 +1474,7 @@ function dessinerSous(v, centre){
   if (v.ouverte != null) { const l = ligneDe(v, v.ouverte); if (l) { l.classList.add("ouverte"); l.scrollTop = defile; } }
   if (ancre && ai >= 0 && ligneDe(v, ai)) { v.y = (v.y || 0) + ancre.top - ligneDe(v, ai).offsetTop; v.sous.style.transform = "translateY(" + v.y + "px)"; v.regard = ai; }
   if (v.cur >= 0 || v.ouverte != null) placerSous(v);
+  majFlou(v, true);
   requestAnimationFrame(() => requestAnimationFrame(() => v.sous.classList.remove("instant")));
 }
 // Les mots du vocabulaire (non connus) dans une ligne : soulignes discretement ; en pause, un toucher les met en
@@ -1614,6 +1629,26 @@ function jouerLigne(v, i, vitesse){
   try { v.player.setPlaybackRate(vitesse); v.player.seekTo(Math.max(0, v.subs[i].t - .4), true); v.player.playVideo(); } catch {}
 }
 // met la phrase voulue au point fixe ; les autres s'effacent selon leur distance
+/* Ecoute d'abord : une phrase est floue tant qu'elle n'a pas ete entendue en entier une premiere fois ; tout ce qui est
+   avant le point le plus loin atteint (v.maxT) est net, donc une phrase reecoutee (retour, double tap) s'affiche nette
+   pendant qu'elle est dite. En pause, la phrase en cours se devoile ; un appui maintenu montre tout le temps qu'on tient. */
+function basculerEcoute(){
+  S.ecouteDabord = !S.ecouteDabord; saveS(); vibre(8);
+  const b = $("lecteur").querySelector(".voeil"); b?.classList.toggle("on", !!S.ecouteDabord);
+  const t = el("div", "vtoast", S.ecouteDabord ? "Écoute d’abord : le texte arrive après le son" : "Sous-titres visibles"); $("lecteur").append(t); setTimeout(() => t.remove(), 1800);
+  if (video) majFlou(video, true);
+}
+function majFlou(v, forcer){
+  let joue = false; try { joue = v.player.getPlayerState() === 1; } catch {}
+  const mode = !!S.ecouteDabord, cle = [mode, v.lo, v.hi, v.cur, joue, Math.floor((v.maxT || 0) * 2), v.revele].join("|");
+  if (!forcer && cle === v.flouCle) return; v.flouCle = cle;
+  const fin = j => v.subs[j + 1]?.t ?? (v.subs[j]?.t + 4);   // une phrase finit quand la suivante commence
+  [...v.sous.children].forEach((l, k) => {
+    const j = v.lo + k, x = v.subs[j];
+    l.classList.toggle("flou", mode && !v.revele && !!x && fin(j) > (v.maxT || 0) + .2 && !(!joue && j === v.cur));
+  });
+  if (v.sousPlein) v.sousPlein.classList.toggle("flou", mode && !v.revele && joue && v.cur >= 0 && fin(v.cur) > (v.maxT || 0) + .2);
+}
 function placerSous(v){
   const f = v.ouverte ?? v.cur;
   // la phrase a placer s'approche du bord de la fenetre : on recentre la fenetre sur elle
@@ -1727,6 +1762,9 @@ function suivreSous(v){
     if (voir) { const txt = Date.now() - v.chargeDepuis > 6000 ? "réseau lent…" : "chargement de la vidéo"; if (v.skel.firstChild.textContent !== txt) v.skel.firstChild.textContent = txt; }
   }
   majBoutonCentre(v, joue);
+  // le point le plus loin entendu : avance quand la lecture avance d'elle-meme (un saut en avant ne compte pas comme entendu)
+  if (joue) { if (v.dernierT != null && t >= v.dernierT && t - v.dernierT < 2 && t > (v.maxT || 0)) v.maxT = t; v.dernierT = t; } else v.dernierT = null;
+  majFlou(v);
   if (v.seek && v.seekP == null) { let d = 0; try { d = v.player.getDuration() || 0; } catch {} if (d) v.seek.style.setProperty("--p", Math.min(1, t / d)); }
   if (joue && v.ouverte != null) { v.ouverte = null; v.cur = -2; hidePop(); }
   document.body.classList.toggle("vdet", v.ouverte != null && !v.disc);

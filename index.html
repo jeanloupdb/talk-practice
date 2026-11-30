@@ -1298,6 +1298,7 @@ async function ouvrirVideo(id, source){
   await chargerYT(); if (video !== v) return;
   v.depart = reprise(videosVues().find(x => x.id === id));   // on reprend ou on s'etait arrete
   v.maxT = v.depart || 0;   // (ce qui precede la reprise a deja ete entendu)
+  v.ouvertA = Date.now();
   v.player = new YT.Player("ytp", {videoId:id, playerVars:{start:Math.max(0, v.depart - 2), autoplay:1, playsinline:1, rel:0, modestbranding:1, controls:0, disablekb:1, fs:0, iv_load_policy:3, cc_load_policy:0}, events:{
     onStateChange: e => { if (e.data === 1) { try { v.player.unloadModule("captions"); v.player.unloadModule("cc"); } catch {} } },
     onReady: () => { v.tick = setInterval(() => suivreSous(v), 300); try { v.player.playVideo(); } catch {}   /* la video part toute seule */ try { v.titre = v.player.getVideoData().title || ""; } catch {} const avant = videosVues().find(x => x.id === id) || {}, l = videosVues().filter(x => x.id !== id); let chaine = ""; try { chaine = v.player.getVideoData().author || ""; } catch {}
@@ -1745,10 +1746,14 @@ function suivreSous(v){
   // la video charge (pas encore prete, mise en memoire, ou lecture demandee mais pas encore partie) : le bouton le montre
   let etat = -1; try { etat = v.player.getPlayerState(); } catch {}
   if (joue || etat === 2 || etat === 0) v.veutJouer = false;
+  if (joue) v.deja = true;   // (la video a deja demarre une fois)
   // lecture demandee mais la video n'a jamais demarre (lecture automatique refusee par le telephone, sans geste) :
   // au bout de 2,5 s on n'attend plus, le bouton Lecture redevient normal pour la lancer soi-meme
   if (v.veutJouer && !v.veutDepuis) v.veutDepuis = Date.now(); if (!v.veutJouer) v.veutDepuis = 0;
-  if (v.veutJouer && (etat === -1 || etat === 5) && Date.now() - v.veutDepuis > 2500) { v.veutJouer = false; v.veutDepuis = 0; }
+  // (sur reseau lent, YouTube reste « pas demarre » le temps de telecharger le debut : ce n'est pas un refus. On garde
+  // le chargement jusqu'a 30 s ; le bouton Lecture reste touchable pendant ce temps, pour le cas ou le telephone a refuse.)
+  v.bloque = v.veutJouer && (etat === -1 || etat === 5) && Date.now() - v.veutDepuis > 30000;
+  if (v.bloque) { v.veutJouer = false; v.veutDepuis = 0; }
   const charge = etat === 3 || (v.veutJouer && !joue) || attendSous;
   pb_charge(charge);
   // ce qui charge, dit en clair : les sous-titres (la video les attend) ou la video elle-meme (YouTube met en memoire)
@@ -1760,6 +1765,7 @@ function suivreSous(v){
     const voir = videoCharge && Date.now() - v.chargeDepuis > 700; v.skel.hidden = !voir;
     // (pas de pourcentage : YouTube ne signale le chargement que par blocs entiers, on passerait de 0 a 100 d'un coup)
     if (voir) { const txt = Date.now() - v.chargeDepuis > 6000 ? "réseau lent…" : "chargement de la vidéo"; if (v.skel.firstChild.textContent !== txt) v.skel.firstChild.textContent = txt; }
+    if (!voir && (etat === -1 || etat === 5) && !joue && v.deja !== true && Date.now() - (v.ouvertA || 0) > 30000) { v.skel.hidden = false; v.skel.firstChild.textContent = "touche Lecture pour lancer"; }
   }
   majBoutonCentre(v, joue);
   // le point le plus loin entendu : avance quand la lecture avance d'elle-meme (un saut en avant ne compte pas comme entendu)

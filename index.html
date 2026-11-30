@@ -896,6 +896,32 @@ button:not(:disabled):active{transform:scale(.94)}
 @keyframes tourne{to{transform:rotate(360deg)}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.play.ready{animation:none}.dots i{animation:none;opacity:.7}.msg{transition:none}}
+
+/* ===== la liste de vocabulaire, refaite : bord a bord, sans barre de defilement, croix nues ===== */
+.vpage #vvocListe{margin:0 -20px;padding-bottom:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.vpage #vvocListe::-webkit-scrollbar{display:none}
+#vvocListe .vvliste{gap:0}
+#vvocListe .vvliste+.vvliste{margin-top:10px;border-top:6px solid var(--soft)}
+#vvocListe .vvl{position:relative;gap:0;border-bottom:none;padding:0 8px 0 20px;max-height:140px;transition:max-height .25s ease,opacity .2s,background .2s}
+#vvocListe .vvl::after{content:"";position:absolute;left:62px;right:0;bottom:0;height:1px;background:var(--line);opacity:.7}
+#vvocListe .vvl:last-child::after{display:none}
+#vvocListe .vvl:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+#vvocListe .vvtx{padding:15px 0;column-gap:12px;grid-template-columns:30px 1fr}
+#vvocListe .vvtx .vvson{width:30px;height:30px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+#vvocListe .vven{font-size:1.08rem;font-weight:600;letter-spacing:-.005em}
+#vvocListe .vvfr{font-size:.92rem;color:var(--muted);margin-top:2px}
+#vvocListe .vvok{width:44px;height:44px;border:none;border-radius:50%;background:none;color:color-mix(in srgb,var(--muted) 70%,transparent);transition:color .2s,transform .2s var(--rebond)}
+#vvocListe .vvok svg{width:16px;height:16px}
+#vvocListe .vvok:active{transform:scale(.88)}
+#vvocListe .vvl.sel{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+#vvocListe .vvl.sel .vvok{background:none;color:var(--accent)}
+#vvocListe .vvl.sel .vvok svg{stroke-width:3}
+#vvocListe .vvl.sel .vven,#vvocListe .vvl.sel .vvfr{opacity:.45;text-decoration:line-through;text-decoration-thickness:1.5px}
+#vvocListe .vvl.part{max-height:0;opacity:0}
+#vvocListe .vvl.cible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#vvocListe .moments .vvfr{font-variant-numeric:tabular-nums}
+#vvocListe .vvide{margin:28px 20px 0;line-height:1.55}
+.vphaut{min-height:48px}
 </style>
 </head>
 <body class="home">

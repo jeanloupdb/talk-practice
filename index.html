@@ -268,7 +268,7 @@ body.video .sousvue{margin:0 -20px;padding:0 20px}
 body.vdisc #feed>.sousvue{display:none}
 /* ce qui attend se montre sur lui-meme : un squelette qui scintille, avec un tout petit mot de suivi */
 @keyframes scintille{from{background-position:120% 0}to{background-position:-20% 0}}
-.sskel{position:absolute;z-index:1;left:20px;right:20px;top:20%;display:flex;flex-direction:column;gap:12px;pointer-events:none;animation:fondu .3s ease both}
+.sskel{position:absolute;z-index:1;left:20px;right:20px;top:40%;display:flex;flex-direction:column;gap:12px;pointer-events:none;animation:fondu .3s ease both}
 .sskel i{display:block;height:22px;border-radius:8px;background:linear-gradient(100deg,var(--soft) 30%,color-mix(in srgb,var(--ink) 10%,var(--soft)) 50%,var(--soft) 70%);background-size:250% 100%;animation:scintille 1.4s linear infinite;font-style:normal;font-size:.68rem;font-weight:600;line-height:22px;padding-left:10px;color:var(--muted);letter-spacing:.02em}
 .sskel i:nth-child(1){width:78%}.sskel i:nth-child(2){width:92%}.sskel i:nth-child(3){width:55%}
 .sousvue.attend .sous{opacity:.12;transition:opacity .3s}
@@ -354,9 +354,17 @@ body.vdisc #lecteur>.vretour:not(.vvocbtn):not(.vplein),body.vdet #lecteur>.vret
 .sl .txv,.vsousplein .txv{transition:filter .35s ease}
 .sousvue.flou .sl .txv{filter:blur(7px)}
 .sousvue.flou .vmot{pointer-events:none}
-.vflouoeil{position:absolute;z-index:3;left:50%;top:38%;width:64px;height:64px;margin:-32px 0 0 -32px;border:none;border-radius:50%;padding:0;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);display:grid;place-items:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:popin .3s var(--rebond) both}
+.vflouoeil{position:absolute;z-index:3;left:50%;top:64%;width:64px;height:64px;margin:-32px 0 0 -32px;border:none;border-radius:50%;padding:0;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);display:grid;place-items:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:popin .3s var(--rebond) both}
 .vflouoeil svg{width:28px;height:28px}
 .vflouoeil[hidden]{display:none}
+/* l'indice de la phrase en cours (en lecture) : oeil barre = un toucher floute ; oeil = un toucher montre */
+.sloeil{display:none;position:absolute;right:-4px;top:50%;margin-top:-13px;width:26px;height:26px;place-items:center;color:var(--muted);opacity:.55;pointer-events:none}
+.sloeil svg{width:16px;height:16px}
+.sloeil .o-flou{display:none}
+.sousvue.flou .sloeil .o-net{display:none}
+.sousvue.flou .sloeil .o-flou{display:block}
+.sousvue:not(.pause):not(.parcours):not(.focus) .sl.on .sloeil{display:grid}
+.sousvue:not(.pause):not(.parcours):not(.focus) .sl.on .txv{padding-right:28px}
 .vsousplein.flou .txv{filter:blur(8px)}
 
 /* vocabulaire en preparation : l'icone palit, un anneau fin se remplit a mesure que les morceaux sont lus */
@@ -1480,13 +1488,14 @@ const ICO_SIGNET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 // Une heure de video, c'est pres d'un millier de lignes : on n'en affiche qu'une fenetre (FEN de chaque cote) autour de
 // la phrase en cours, ou de celle qu'on regarde en parcourant ; la fenetre se deplace sans que ca se voie.
 const FEN = 40;
+const POINT = .4;   // la phrase en cours se place a 40 % de la hauteur de la zone (vers le milieu, facile a toucher)
 function ligneDe(v, i){ return i != null && i >= (v.lo || 0) && i < (v.hi || 0) ? v.sous.children[i - v.lo] : null; }
 function dessinerSous(v, centre){
   const ouvert = v.ouverte != null ? v.subs[v.ouverte]?.t : null;   // (les indices bougent quand une tranche arrive)
   const defile = ligneDe(v, v.ouverte)?.scrollTop || 0;
   // en parcourant : la ligne sous le point de lecture garde sa place a l'ecran
   let ancre = null;
-  if (v.libre && v.sous.children.length) { const c = v.sous.children, ref = v.vue.clientHeight * .2 - (v.y || 0) + 12; let a = 0, b = c.length; while (a < b) { const m = (a + b) >> 1; if (c[m].offsetTop <= ref) a = m + 1; else b = m; } const e = c[Math.max(0, a - 1)]; if (e) ancre = {t:+e.dataset.t, top:e.offsetTop}; }
+  if (v.libre && v.sous.children.length) { const c = v.sous.children, ref = v.vue.clientHeight * POINT - (v.y || 0) + 12; let a = 0, b = c.length; while (a < b) { const m = (a + b) >> 1; if (c[m].offsetTop <= ref) a = m + 1; else b = m; } const e = c[Math.max(0, a - 1)]; if (e) ancre = {t:+e.dataset.t, top:e.offsetTop}; }
   const ci = v.curT != null ? v.subs.findIndex(x => x.t === v.curT) : -1, oi = ouvert == null ? -1 : v.subs.findIndex(x => x.t === ouvert);
   const ai = ancre ? v.subs.findIndex(x => x.t === ancre.t) : -1;
   const c0 = centre ?? (oi >= 0 ? oi : ai >= 0 ? ai : ci >= 0 ? ci : 0);
@@ -1587,7 +1596,9 @@ function texteVoc(v, x, l, i){
   bt.onclick = e => { e.stopPropagation(); afficherVocVideo(bt._en); };
   const plus = el("button", "slplus"); plus.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>';
   plus.setAttribute("aria-label", "Détails de la phrase"); plus.onclick = e => { e.stopPropagation(); ouvrirLigne(v, i); };
-  l.append(bt, plus);
+  const indice = el("span", "sloeil"); indice.setAttribute("aria-hidden", "true");
+  indice.innerHTML = '<svg class="o-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg><svg class="o-flou" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  l.append(bt, plus, indice);
   return box;
 }
 // Appui long sur un mot (video en pause) : il est selectionne ; en gardant le doigt et en glissant sur les mots
@@ -1705,7 +1716,7 @@ function placerSous(v){
   v.vue.classList.toggle("focus", focus); v.vue.style.setProperty("--vh", v.vue.clientHeight + "px");
   if (focus) { finParcours(v, true); const tt = v.subs[v.ouverte]?.t; if (cible && v.ouvT !== tt) { cible.scrollTop = 0; v.ouvT = tt; } } else v.ouvT = null;
   if (v.libre) return;   // on parcourt au doigt : la liste ne bouge pas toute seule
-  v.y = Math.round(cible ? (focus ? 4 : v.vue.clientHeight * .2) - cible.offsetTop : 0); v.sous.style.transform = "translateY(" + v.y + "px)";
+  v.y = Math.round(cible ? (focus ? 4 : v.vue.clientHeight * POINT) - cible.offsetTop : 0); v.sous.style.transform = "translateY(" + v.y + "px)";
 }
 // Parcourir les sous-titres au doigt. Problemes prevus : le suivi automatique ne doit pas se battre avec le doigt
 // (il se met en attente), un glisser ne doit pas ouvrir une phrase, et on doit pouvoir revenir au direct
@@ -1716,14 +1727,14 @@ function parcourirSous(v){
   // et un second point la ou on regarde ; l'ecart suit une courbe qui sature (vite au debut, puis de moins en moins)
 
   let y0 = null, base = 0, bouge = false, pts = [], raf = 0, ici = -1;   // (ici : la phrase sous le point de lecture)
-  const borne = y => { const dernier = v.sous.lastElementChild, haut = v.vue.clientHeight * .2, bas = dernier ? haut - dernier.offsetTop : haut; return Math.max(bas, Math.min(haut, y)); };
+  const borne = y => { const dernier = v.sous.lastElementChild, haut = v.vue.clientHeight * POINT, bas = dernier ? haut - dernier.offsetTop : haut; return Math.max(bas, Math.min(haut, y)); };
   // pres du bord de la fenetre : on la recentre sur la ligne regardee, qui garde sa place (renvoie le decalage a reporter)
   const etendre = () => {
     const g = v.regard; if (g == null || !((g < v.lo + 10 && v.lo > 0) || (g > v.hi - 10 && v.hi < v.subs.length))) return 0;
     const avant = v.y; dessinerSous(v, g); return v.y - avant;
   };
   // la phrase qui passe au point de lecture : une vibration tres legere quand elle change
-  const quelle = () => { const ref = v.vue.clientHeight * .2 - v.y + 12, c = v.sous.children; let a = 0, b = c.length; while (a < b) { const m = (a + b) >> 1; if (c[m].offsetTop <= ref) a = m + 1; else b = m; } return (v.lo || 0) + a; };
+  const quelle = () => { const ref = v.vue.clientHeight * POINT - v.y + 12, c = v.sous.children; let a = 0, b = c.length; while (a < b) { const m = (a + b) >> 1; if (c[m].offsetTop <= ref) a = m + 1; else b = m; } return (v.lo || 0) + a; };
   const poser = y => { v.y = Math.round(borne(y)); v.sous.style.transform = "translateY(" + v.y + "px)"; const i = quelle(); if (i !== ici) { if (ici !== -1) vibre(4); ici = i; } v.regard = i - 1; const sh = etendre(); majRail(v); return sh; };
   function arreterElan(){ if (!raf) return; cancelAnimationFrame(raf); raf = 0; v.vue.classList.remove("glisse"); v.glisseT = v.libreT = Date.now(); }
   v.vue.addEventListener("pointerdown", e => {
@@ -1764,7 +1775,7 @@ const FL_BAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const FL_HAUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
 function majBoutonCentre(v, joue){
   const pb = $("playBtn"), cur = ligneDe(v, v.cur);
-  const ecart = !(v.libre && v.cur >= 0) ? 0 : cur ? (v.y || 0) - (v.vue.clientHeight * .2 - cur.offsetTop) : v.cur >= v.hi ? 999 : -999;
+  const ecart = !(v.libre && v.cur >= 0) ? 0 : cur ? (v.y || 0) - (v.vue.clientHeight * POINT - cur.offsetTop) : v.cur >= v.hi ? 999 : -999;
   const etat = Math.abs(ecart) > 30 ? (ecart > 0 ? "bas" : "haut") : joue ? "pause" : "lecture";
   if (pb._etat === etat) return; pb._etat = etat;
   pb.innerHTML = etat === "bas" ? FL_BAS : etat === "haut" ? FL_HAUT : joue ? PAUSE : PLAY;
